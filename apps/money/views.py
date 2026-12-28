@@ -18,6 +18,7 @@ from .categorize import remember
 from .export import build_workbook, file_name
 from .forms import AccountForm, TransactionFilterForm, TransactionForm, ValuationForm, next_month
 from .models import Account
+from .rates import RateNotFound
 from .services import absorb_halves, looks_like_transfer, restore, snapshot
 
 UNDO_KEY = "undo_transaction"
@@ -125,12 +126,16 @@ def transaction_form(request, transaction=None, initial=None):
         if is_new:
             form.instance.created_by = request.user
         form.instance.needs_review = False
-        tx = form.save()
-        remember(tx)
-        message = _("Операцію додано") if is_new else _("Зміни збережено")
-        if tx.is_transfer and absorb_halves(tx):
-            message = _("Збережено як переказ і об'єднано з другою половиною")
-        return toast_response(request, message, events=CHANGED)
+        try:
+            tx = form.save()
+        except RateNotFound:
+            form.add_error("amount", _("Немає курсу валюти на цю дату. Спробуйте пізніше."))
+        else:
+            remember(tx)
+            message = _("Операцію додано") if is_new else _("Зміни збережено")
+            if tx.is_transfer and absorb_halves(tx):
+                message = _("Збережено як переказ і об'єднано з другою половиною")
+            return toast_response(request, message, events=CHANGED)
     context = {
         "form": form,
         "transaction": transaction,

@@ -105,7 +105,8 @@ def leave(request):
 
 @login_not_required
 def join(request, token):
-    invitation = Invitation.objects.select_related("household", "created_by").filter(token=token).first()
+    known = Invitation.objects.select_related("household", "created_by")
+    invitation = known.filter(token=token).first() if token.isprintable() else None
     if invitation is None or not invitation.is_active:
         return render(request, "households/join_invalid.html", status=404)
 

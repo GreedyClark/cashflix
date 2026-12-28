@@ -7,6 +7,8 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.params import parse_month
+
 from .models import Account, AccountValuation, Category, Transaction
 
 SAVING_TITLE = re.compile(r"купівл\w*\s+(валют|долар|євро|злот|usd|eur)|обмін\w*\s+валют|заощадж|накопич|відклад", re.IGNORECASE)
@@ -20,10 +22,7 @@ def looks_like_saving(title, category):
 
 
 def month_start(value):
-    try:
-        return datetime.datetime.strptime(value or "", "%Y-%m").date()
-    except ValueError:
-        return timezone.localdate().replace(day=1)
+    return parse_month(value) or timezone.localdate().replace(day=1)
 
 
 def next_month(month):
@@ -77,8 +76,10 @@ class TransactionFilterForm(forms.Form):
         self.fields["member"].choices = [("", ""), (self.SHARED, "")] + [(str(m.pk), m.user.name) for m in self.members]
         self.fields["account"].choices = [("", "")] + [(a.pk, a.name) for a in self.accounts]
 
-    def clean_month(self):
-        return month_start(self.cleaned_data["month"])
+    def clean(self):
+        cleaned = super().clean()
+        cleaned["month"] = month_start(cleaned.get("month"))
+        return cleaned
 
     def selected_day(self):
         month = self.cleaned_data["month"]
@@ -209,7 +210,7 @@ class TransactionForm(forms.ModelForm):
         self.fields["category"].queryset = household.categories.filter(Q(is_archived=False) | current)
         self.fields["account"].queryset = household.accounts.filter(is_archived=False)
         self.fields["to_account"].queryset = household.accounts.filter(is_archived=False)
-        self.fields["member"].queryset = household.memberships.active().select_related("user")
+        self.fields["member"].queryset = household.memberships.selectable(self.instance.member_id)
 
         self.fields["date"].required = False
         self.fields["title"].required = False

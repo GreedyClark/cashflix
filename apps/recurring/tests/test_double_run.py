@@ -106,3 +106,18 @@ def test_forms_block_the_button_while_saving(client, yura, url_name):
     client.force_login(yura.user)
 
     assert 'hx-disabled-elt="find button[type=submit]"' in client.get(reverse(url_name)).content.decode()
+
+
+def test_paying_without_rate_is_a_form_error(client, home, usd_account, home_subs, yura):
+    item = RecurringPayment.objects.create(
+        household=home, title="Хостинг", amount=Decimal("5"), account=usd_account, category=home_subs,
+        start_date=timezone.localdate(),
+    )
+    client.force_login(yura.user)
+
+    response = client.post(reverse("recurring:payment_pay", args=[item.pk]), {"amount": "5", "date": "2026-10-22"})
+
+    assert response.status_code == 200
+    assert "Немає курсу валюти" in response.content.decode()
+    item.refresh_from_db()
+    assert item.next_date == timezone.localdate()

@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -50,6 +51,9 @@ class Household(models.Model):
 class MembershipQuerySet(models.QuerySet):
     def active(self):
         return self.filter(left_at__isnull=True)
+
+    def selectable(self, current=None):
+        return self.filter(Q(left_at__isnull=True) | Q(pk=current)).select_related("user")
 
     def former(self):
         return self.filter(left_at__isnull=False)

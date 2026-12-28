@@ -6,7 +6,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.households.services import create_household
+from apps.households.services import create_household, remove_member
 from apps.money.models import Transaction
 
 
@@ -183,3 +183,31 @@ def test_buying_dollars_as_expense_asks_for_transfer(yura_client, home, mono, fo
     yura_client.post(reverse("money:transaction_create"), payload(account=mono.pk, category=food.pk, title="купівля доларів", amount="41283", keep_expense="on"))
 
     assert home.transactions.get().type == "expense"
+
+
+def test_edit_keeps_former_member(yura_client, silpo, olya):
+    remove_member(olya)
+    url = reverse("money:transaction_edit", args=[silpo.pk])
+    form = yura_client.get(url).context["form"]
+    assert [o["object"] for o in form.member_options() if o["checked"]] == [olya]
+
+    yura_client.post(url, payload(title="Нова назва", amount="250", category=silpo.category_id, account=silpo.account_id, member=olya.pk))
+
+    silpo.refresh_from_db()
+    assert (silpo.title, silpo.member) == ("Нова назва", olya)
+
+
+def test_new_form_does_not_offer_former_member(yura_client, mono, olya):
+    remove_member(olya)
+
+    form = yura_client.get(reverse("money:transaction_create")).context["form"]
+
+    assert olya not in [o["object"] for o in form.member_options()]
+
+
+def test_missing_rate_is_a_form_error(yura_client, home, usd_account, food):
+    response = yura_client.post(reverse("money:transaction_create"), payload(category=food.pk, account=usd_account.pk))
+
+    assert response.status_code == 200
+    assert "Немає курсу валюти" in response.content.decode()
+    assert not home.transactions.exists()

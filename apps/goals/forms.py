@@ -131,7 +131,7 @@ class ContributionForm(forms.Form):
         household = goal.household
         if contribution:
             self.prefill(contribution)
-        self.fields["member"].queryset = household.memberships.active().select_related("user")
+        self.fields["member"].queryset = household.memberships.selectable(contribution.member_id if contribution else None)
         live = household.accounts.filter(is_archived=False, kind__in=LIVE)
         if goal.account_id:
             live = live.exclude(pk=goal.account_id)

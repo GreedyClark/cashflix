@@ -1,4 +1,5 @@
 import datetime
+from decimal import Decimal
 
 from django.db import transaction
 
@@ -47,9 +48,34 @@ def snapshot(transaction):
     data = {name: str(value) if value is not None else None for name, value in data.items()}
     data["pk"] = transaction.pk
     data["household_id"] = transaction.household_id
+    contribution = getattr(transaction, "goal_contribution", None)
+    if contribution:
+        data["contribution"] = {
+            "goal_id": contribution.goal_id,
+            "member_id": contribution.member_id,
+            "date": contribution.date.isoformat(),
+            "amount": str(contribution.amount),
+            "currency": contribution.currency,
+            "note": contribution.note,
+        }
     return data
 
 
+def restore_contribution(transaction, data):
+    goal = transaction.household.goals.filter(pk=data["goal_id"]).first()
+    if goal is None:
+        return
+    goal.contributions.create(
+        member_id=data["member_id"],
+        date=datetime.date.fromisoformat(data["date"]),
+        amount=Decimal(data["amount"]),
+        currency=data["currency"],
+        note=data["note"],
+        transaction=transaction,
+    )
+
+
+@transaction.atomic
 def restore(household, data):
     from .models import Transaction
 
@@ -65,6 +91,8 @@ def restore(household, data):
     transaction.save()
     Transaction.objects.filter(pk=pk).update(created_at=created_at)
     transaction.created_at = created_at
+    if data.get("contribution"):
+        restore_contribution(transaction, data["contribution"])
     return transaction
 
 

@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from apps.goals.models import Goal, GoalContribution
 from apps.goals.services import goal_items
-from apps.households.services import create_household
+from apps.households.services import create_household, remove_member
 from apps.money.models import Account, Transaction
 
 TODAY = datetime.date(2026, 10, 23)
@@ -277,3 +277,56 @@ def test_cannot_edit_contribution_of_other_family(yura_client, user):
     assert yura_client.get(reverse("goals:contribution_edit", args=[contribution.pk])).status_code == 404
     assert yura_client.post(reverse("goals:contribution_delete", args=[contribution.pk])).status_code == 404
     assert GoalContribution.objects.filter(pk=contribution.pk).exists()
+
+
+def test_undo_brings_contribution_back(yura_client, home, mono, yura):
+    goal = home.goals.create(name="Море", target_amount=Decimal("1000"))
+    yura_client.post(reverse("goals:contribution_create", args=[goal.pk]), {
+        "direction": "in", "amount": "100", "date": "2026-10-20", "source": mono.pk, "member": yura.pk, "note": "аванс",
+    })
+    transfer = home.transactions.get()
+
+    yura_client.post(reverse("money:transaction_delete", args=[transfer.pk]))
+    assert goal.get_saved() == 0
+    yura_client.post(reverse("money:transaction_undo"))
+
+    contribution = goal.contributions.get()
+    assert (contribution.amount, contribution.member, contribution.note) == (Decimal("100"), yura, "аванс")
+    assert (contribution.transaction_id, contribution.date) == (transfer.pk, datetime.date(2026, 10, 20))
+
+
+def test_undo_after_goal_is_deleted_restores_only_transfer(yura_client, home, mono):
+    goal = home.goals.create(name="Море", target_amount=Decimal("1000"))
+    yura_client.post(reverse("goals:contribution_create", args=[goal.pk]), {
+        "direction": "in", "amount": "100", "date": "2026-10-20", "source": mono.pk,
+    })
+    transfer = home.transactions.get()
+    yura_client.post(reverse("money:transaction_delete", args=[transfer.pk]))
+    goal.delete()
+
+    yura_client.post(reverse("money:transaction_undo"))
+
+    assert home.transactions.get() == transfer
+
+
+def test_page_works_without_rates(yura_client, home):
+    home.goals.create(name="Долари", target_amount=Decimal("900"), currency_code="USD", monthly_amount=Decimal("50"))
+    trip = home.goals.create(name="Море", target_amount=Decimal("1000"), monthly_amount=Decimal("200"))
+    trip.contributions.create(amount=Decimal("10"), currency="USD")
+
+    response = yura_client.get(reverse("goals:goals"))
+
+    assert response.status_code == 200
+    assert response.context["plan"]["plan"] == Decimal("200")
+
+
+def test_edit_contribution_keeps_former_member(yura_client, home, olya):
+    goal = home.goals.create(name="Море", target_amount=Decimal("1000"))
+    contribution = goal.contributions.create(amount=Decimal("100"), member=olya)
+    remove_member(olya)
+    url = reverse("goals:contribution_edit", args=[contribution.pk])
+
+    assert olya.user.name in yura_client.get(url).content.decode()
+    yura_client.post(url, {"direction": "in", "amount": "150", "date": "2026-10-20", "member": olya.pk})
+
+    assert goal.contributions.get().member == olya

@@ -5,6 +5,7 @@ from django.db.models import Max
 
 from apps.money.accounts import load_accounts
 from apps.money.models import Account, Transaction
+from apps.money.rates import RateNotFound
 from apps.money.rates import convert_amount as convert
 
 from .models import GoalContribution
@@ -141,13 +142,20 @@ def typical_month(household, period):
     return income, left
 
 
+def convert_or_zero(amount, source, target, on_date):
+    try:
+        return convert(amount, source, target, on_date)
+    except RateNotFound:
+        return ZERO
+
+
 def goal_saved_in(household, period, today):
     total = ZERO
     contributions = GoalContribution.objects.filter(
         goal__household=household, date__gte=period.start, date__lte=period.end
     ).select_related("goal__account", "goal__household")
     for contribution in contributions:
-        total += convert(contribution.amount, contribution.in_currency, household.base_currency, today)
+        total += convert_or_zero(contribution.amount, contribution.in_currency, household.base_currency, today)
     goal_accounts = household.goals.filter(is_archived=False, account__isnull=False).values_list("account", flat=True)
     transfers = household.transactions.filter(
         type=Transaction.Type.TRANSFER, date__gte=period.start, date__lte=period.end, account__kind__in=LIVE
@@ -162,7 +170,7 @@ def month_plan(household, today, items=None):
     base = household.base_currency
     plan = ZERO
     for item in items:
-        plan += convert(item["plan"], item["goal"].currency, base, today)
+        plan += convert_or_zero(item["plan"], item["goal"].currency, base, today)
     done = goal_saved_in(household, period, today)
     income, typical = typical_month(household, period)
     return {

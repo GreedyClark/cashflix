@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 from apps.budgets.income import MonthIncome
 from apps.core.htmx import toast_response
 from apps.money.models import Transaction
+from apps.money.rates import RateNotFound
 
 from .forms import PayForm, PaymentForm
 from .services import in_base, monthly_amount, occurrences, pay_now
@@ -112,9 +113,13 @@ def payment_pay(request, pk):
     form = PayForm(request.POST or None, payment=payment)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
-        if pay_now(payment, data["amount"], data["date"], due=data["due"]) is None:
-            return toast_response(request, _("Цей платіж уже записано"), events=PAID)
-        return toast_response(request, _("Операцію додано, наступний платіж перенесено"), events=PAID)
+        try:
+            tx = pay_now(payment, data["amount"], data["date"], due=data["due"])
+        except RateNotFound:
+            form.add_error("amount", _("Немає курсу валюти на цю дату. Спробуйте пізніше."))
+        else:
+            message = _("Операцію додано, наступний платіж перенесено") if tx else _("Цей платіж уже записано")
+            return toast_response(request, message, events=PAID)
     return render(request, "recurring/_payment_pay.html", {"form": form, "payment": payment})
 
 
