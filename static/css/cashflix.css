@@ -9,8 +9,8 @@
   --hairline-strong: #34343a;
   --ink: #f7f8f8;
   --ink-muted: #d0d6e0;
-  --ink-subtle: #8a8f98;
-  --ink-tertiary: #62666d;
+  --ink-subtle: #989da6;
+  --ink-tertiary: #848992;
   --accent: #5e6ad2;
   --accent-hover: #828fff;
   --accent-soft: rgba(94, 106, 210, 0.16);
@@ -18,6 +18,9 @@
   --good: #27a644;
   --warn: #e2a400;
   --crit: #e5484d;
+  --good-text: var(--good);
+  --warn-text: var(--warn);
+  --crit-text: #ea5a5f;
   --cat-1: #3987e5;
   --cat-2: #d95926;
   --cat-3: #199e70;
@@ -39,13 +42,16 @@
   --hairline-strong: #d3d6dc;
   --ink: #0d0e10;
   --ink-muted: #3b3f46;
-  --ink-subtle: #6b707a;
-  --ink-tertiary: #9a9fa8;
+  --ink-subtle: #5c616b;
+  --ink-tertiary: #666b75;
   --accent-hover: #4b57c2;
   --accent-soft: rgba(94, 106, 210, 0.1);
   --good: #1f8a3a;
   --warn: #a87700;
   --crit: #d03b3b;
+  --good-text: #17732f;
+  --warn-text: #855e00;
+  --crit-text: #bb2d2d;
   --cat-1: #2a78d6;
   --cat-2: #eb6834;
   --cat-3: #1baf7a;
@@ -605,12 +611,12 @@ a {
 
 .menu-badge.on {
   background: color-mix(in srgb, var(--good) 16%, transparent);
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .menu-badge.warn {
   background: color-mix(in srgb, var(--warn) 16%, transparent);
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .user-pop form {
@@ -764,7 +770,7 @@ a {
 .field-error {
   margin: 0;
   font-size: 12px;
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 .field-help {
@@ -799,12 +805,12 @@ a {
 
 .alert-cf.error {
   border-color: color-mix(in srgb, var(--crit) 40%, transparent);
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 .alert-cf.success {
   border-color: color-mix(in srgb, var(--good) 40%, transparent);
-  color: var(--good);
+  color: var(--good-text);
 }
 
 /* Login page */
@@ -900,7 +906,7 @@ a {
 }
 
 .delta.good {
-  color: var(--good);
+  color: var(--good-text);
   background: color-mix(in srgb, var(--good) 14%, transparent);
 }
 
@@ -1375,7 +1381,7 @@ fieldset.field legend {
 }
 
 .role-cf.owner {
-  color: var(--warn);
+  color: var(--warn-text);
   background: color-mix(in srgb, var(--warn) 14%, transparent);
 }
 
@@ -1722,7 +1728,7 @@ details:not([open]) > .more-pop {
 }
 
 .menu-item.danger {
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 .menu-item .icon {
@@ -1960,7 +1966,7 @@ details:not([open]) > .more-pop {
 }
 
 .plus {
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .tx-list {
@@ -2040,7 +2046,20 @@ details:not([open]) > .more-pop {
   color: var(--ink);
 }
 
-.tx-name > span:first-child {
+.tx-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.tx-open:focus-visible {
+  outline: 0;
+}
+
+.tx-name > .tx-open {
   min-width: min(100%, 9em);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2067,7 +2086,7 @@ details:not([open]) > .more-pop {
 }
 
 .tx-amount.plus {
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .tx-amount small {
@@ -2363,7 +2382,6 @@ details:not([open]) > .more-pop {
 .pulse-bars {
   display: flex;
   align-items: stretch;
-  gap: 3px;
   height: 84px;
 }
 
@@ -2372,6 +2390,7 @@ details:not([open]) > .more-pop {
   display: flex;
   align-items: flex-end;
   min-width: 0;
+  padding: 0 1.5px;
   border-radius: 3px;
 }
 
@@ -2555,7 +2574,7 @@ a.bar-col:hover i {
   cursor: pointer;
 }
 
-.tx:focus-visible {
+.tx:has(.tx-open:focus-visible) {
   outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
   outline-offset: -2px;
 }
@@ -2597,7 +2616,7 @@ a.bar-col:hover i {
 }
 
 .icon-btn.danger {
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 /* Operation sheet */
@@ -2688,7 +2707,7 @@ a.bar-col:hover i {
 .btn-cf.ghost-danger {
   border-color: transparent;
   background: transparent;
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 .btn-cf.ghost-danger:hover {
@@ -3091,7 +3110,7 @@ a.bar-col:hover i {
 /* Overview */
 
 .delta.bad {
-  color: var(--crit);
+  color: var(--crit-text);
   background: color-mix(in srgb, var(--crit) 14%, transparent);
 }
 
@@ -3414,8 +3433,8 @@ a.bar-col:hover i {
   font-style: normal;
 }
 
-.good { color: var(--good); }
-.bad { color: var(--crit); }
+.good { color: var(--good-text); }
+.bad { color: var(--crit-text); }
 
 .limit-row {
   display: grid;
@@ -3470,8 +3489,8 @@ a.bar-col:hover i {
   color: var(--ink);
 }
 
-.limit-left.state-warn b { color: var(--warn); }
-.limit-left.state-crit b { color: var(--crit); }
+.limit-left.state-warn b { color: var(--warn-text); }
+.limit-left.state-crit b { color: var(--crit-text); }
 
 .limit-bar {
   position: relative;
@@ -3998,12 +4017,12 @@ a.bar-col:hover i {
 }
 
 .bud-value.good {
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .bud-value.bad,
 .lim-foot .bad {
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 .bud-hint {
@@ -4105,11 +4124,11 @@ a.bar-col:hover i {
 }
 
 .lim-card.warn .lim-state {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .lim-card.crit .lim-state {
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 .lim-card.warn .lim-bar i {
@@ -4495,7 +4514,7 @@ a.bar-col:hover i {
 }
 
 .pay-amount.plus {
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .pay-when {
@@ -4509,7 +4528,7 @@ a.bar-col:hover i {
 }
 
 .pay-overdue .pay-when {
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 .pay-week .pay-when {
@@ -4517,7 +4536,7 @@ a.bar-col:hover i {
   font-weight: 500;
 }
 
-.pay-paused .cat-row {
+.pay-paused .tx-icon {
   opacity: 0.6;
 }
 
@@ -4571,7 +4590,7 @@ a.bar-col:hover i {
 
 .goal-card.done .lim-state,
 .lim-foot .good {
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .goal-card.crit .lim-bar i {
@@ -4617,7 +4636,7 @@ a.bar-col:hover i {
 }
 
 .goal-history b.plus {
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .insight-row {
@@ -4660,12 +4679,12 @@ a.bar-col:hover i {
 
 .insight.warn .insight-icon {
   background: color-mix(in srgb, var(--warn) 16%, transparent);
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .insight.good .insight-icon {
   background: color-mix(in srgb, var(--good) 16%, transparent);
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .demo-btn {
@@ -4721,7 +4740,7 @@ a.bar-col:hover i {
 
 .conn-status.on {
   background: color-mix(in srgb, var(--good) 16%, transparent);
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .token-box {
@@ -4819,12 +4838,12 @@ a.bar-col:hover i {
 
 .tag-cf.warn {
   background: color-mix(in srgb, var(--warn) 16%, transparent);
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .tag-cf.crit {
   background: color-mix(in srgb, var(--crit) 14%, transparent);
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 .notice-cf {
@@ -4871,7 +4890,7 @@ a.bar-col:hover i {
   padding: 0 6px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--warn) 22%, transparent);
-  color: var(--warn);
+  color: var(--warn-text);
   font-size: 11px;
 }
 
@@ -5095,7 +5114,7 @@ a.bar-col:hover i {
 
 .ai-msg.error {
   border-color: color-mix(in srgb, var(--crit) 40%, transparent);
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 .ai-credit {
@@ -5674,7 +5693,7 @@ select option {
 
 .inc-part.got {
   background: color-mix(in srgb, var(--good) 14%, transparent);
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .lim-chip {
@@ -5917,12 +5936,12 @@ select option {
 
 .due-tag.today {
   background: color-mix(in srgb, var(--warn) 18%, transparent);
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 .due-tag.late {
   background: color-mix(in srgb, var(--crit) 18%, transparent);
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 .pay-mode {
@@ -5980,7 +5999,7 @@ select option {
 }
 
 .attempt-list li.bad .attempt-result {
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 @media (max-width: 575px) {
@@ -6007,7 +6026,7 @@ select option {
 }
 
 .kpi-value.bad {
-  color: var(--crit);
+  color: var(--crit-text);
 }
 
 .kpi-money {
@@ -6119,7 +6138,7 @@ input[type="date"]::-webkit-date-and-time-value {
 }
 
 .goal-history li[hx-get]:hover,
-.goal-history li[hx-get]:focus-visible {
+.goal-history li[hx-get]:has(.tx-open:focus-visible) {
   background: var(--surface-2);
 }
 

@@ -72,9 +72,10 @@ function copyText(button) {
 }
 
 document.addEventListener("keydown", function (event) {
-  var row = event.target.closest('[role="button"]');
-  if (row && event.key === "Enter" && event.target === row) {
-    row.click();
+  var menu = document.querySelector("details.menu-cf[open]");
+  if (menu && event.key === "Escape") {
+    menu.open = false;
+    menu.querySelector("summary").focus();
   }
 });
 

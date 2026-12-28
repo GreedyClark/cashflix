@@ -1,6 +1,6 @@
 {% load i18n money %}
 <c-vars tx />
-<li class="tx" role="button" tabindex="0"
+<li class="tx"
     hx-get="{% url 'money:transaction_edit' tx.pk %}" hx-target="#tx-dialog-body" hx-trigger="click">
   {% if tx.is_transfer %}
     <span class="tx-icon tone-0"><c-icon name="arrows-exchange" /></span>
@@ -13,7 +13,7 @@
 
   <div class="tx-body">
     <div class="tx-name">
-      <span>{{ tx.title }}</span>
+      <button class="tx-open" type="button">{{ tx.title }}</button>
       {% if tx.source == "shortcut" %}<span class="tag-cf">Apple Pay</span>{% elif tx.source == "monobank" %}<span class="tag-cf">Monobank</span>{% elif tx.source == "recurring" %}<span class="tag-cf">{% translate "регулярний" %}</span>{% endif %}
       {% if tx.is_refund %}<span class="tag-cf">{% translate "повернення" %}</span>{% endif %}
       {% if tx.needs_review %}<span class="tag-cf warn">{% translate "перевірити" %}</span>{% endif %}

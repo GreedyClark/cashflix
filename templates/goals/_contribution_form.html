@@ -69,8 +69,8 @@
         <span class="f-label">{% translate "Останні внески" %} <small>{% translate "натисніть, щоб змінити" %}</small></span>
         <ul class="goal-history">
           {% for item in history %}
-            <li hx-get="{% url 'goals:contribution_edit' item.pk %}" hx-target="#tx-dialog-body" tabindex="0" title="{% translate 'Змінити' %}">
-              <span>{{ item.date|date:"j E" }}{% if item.member %} · {{ item.member.user.name }}{% endif %}{% if item.transaction %} · {% if item.amount > 0 %}{{ item.transaction.account.name }}{% else %}{{ item.transaction.to_account.name }}{% endif %}{% endif %}{% if item.note %} · {{ item.note }}{% endif %}</span>
+            <li hx-get="{% url 'goals:contribution_edit' item.pk %}" hx-target="#tx-dialog-body" title="{% translate 'Змінити' %}">
+              <button class="tx-open" type="button">{{ item.date|date:"j E" }}{% if item.member %} · {{ item.member.user.name }}{% endif %}{% if item.transaction %} · {% if item.amount > 0 %}{{ item.transaction.account.name }}{% else %}{{ item.transaction.to_account.name }}{% endif %}{% endif %}{% if item.note %} · {{ item.note }}{% endif %}</button>
               <b class="num{% if item.amount > 0 %} plus{% endif %}">{% if item.amount > 0 %}+{% endif %}{{ item.amount|money:item.in_currency }}</b>
             </li>
           {% endfor %}

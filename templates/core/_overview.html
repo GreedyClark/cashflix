@@ -56,7 +56,7 @@
 
 {% if insights %}
   <div class="insight-carousel">
-    <ul class="insight-row" data-carousel aria-label="{% translate 'Підказки' %}">
+    <ul class="insight-row" tabindex="0" data-carousel aria-label="{% translate 'Підказки' %}">
       {% for item in insights %}
         <li class="insight {{ item.tone }}"><span class="insight-icon"><c-icon :name="item.icon" /></span><span>{{ item.text }}</span></li>
       {% endfor %}

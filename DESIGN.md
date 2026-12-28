@@ -28,8 +28,8 @@
 | `--hairline-strong` | `#34343a` | рамка при hover/фокусі |
 | `--ink` | `#f7f8f8` | основний текст, цифри |
 | `--ink-muted` | `#d0d6e0` | вторинний текст |
-| `--ink-subtle` | `#8a8f98` | підписи, мета |
-| `--ink-tertiary` | `#62666d` | осі графіків, неактивне |
+| `--ink-subtle` | `#989da6` | підписи, мета |
+| `--ink-tertiary` | `#848992` | осі графіків, неактивне |
 | `--accent` | `#5e6ad2` | головна кнопка, фокус, цілі |
 | `--accent-hover` | `#828fff` | hover акценту, текст на `--accent-soft` |
 | `--accent-soft` | `rgba(94,106,210,.16)` | фон AI-елементів, тегів |
@@ -46,8 +46,8 @@
 | `--hairline-strong` | `#d3d6dc` |
 | `--ink` | `#0d0e10` |
 | `--ink-muted` | `#3b3f46` |
-| `--ink-subtle` | `#6b707a` |
-| `--ink-tertiary` | `#9a9fa8` |
+| `--ink-subtle` | `#5c616b` |
+| `--ink-tertiary` | `#666b75` |
 | `--accent` | `#5e6ad2` |
 | `--accent-hover` | `#4b57c2` |
 | `--accent-soft` | `rgba(94,106,210,.10)` |

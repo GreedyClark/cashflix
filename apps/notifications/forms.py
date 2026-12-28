@@ -8,5 +8,5 @@ class NotifyForm(forms.ModelForm):
     class Meta:
         model = NotifySettings
         fields = ["remind_at", "telegram"]
-        widgets = {"remind_at": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
+        widgets = {"remind_at": forms.TimeInput(attrs={"type": "time", "aria-label": _("О котрій нагадувати")}, format="%H:%M")}
         error_messages = {"remind_at": {"invalid": _("Вкажіть час, наприклад 09:00.")}}
