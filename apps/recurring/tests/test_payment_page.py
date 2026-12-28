@@ -78,20 +78,23 @@ def test_category_must_match_type(yura_client, home, mono, home_subs):
 
 
 def test_edit_keeps_schedule_unless_start_changes(yura_client, home, mono, home_subs):
-    item = payment(home, mono, home_subs, start_date=datetime.date(2026, 11, 5))
+    today = timezone.localdate()
+    overdue, later = today - datetime.timedelta(days=3), today + datetime.timedelta(days=12)
+    item = payment(home, mono, home_subs, start_date=overdue)
     url = reverse("recurring:payment_edit", args=[item.pk])
+    assert f'name="initial-start_date" value="{overdue}"' in yura_client.get(url).content.decode()
     data = {
         "type": "expense", "title": "Spotify Family", "amount": "299", "account": mono.pk, "category": home_subs.pk,
-        "period": "monthly", "start_date": "2026-11-05", "member": "",
+        "period": "monthly", "start_date": overdue.isoformat(), "initial-start_date": overdue.isoformat(), "member": "",
     }
 
     yura_client.post(url, data)
     item.refresh_from_db()
-    assert (item.title, item.next_date) == ("Spotify Family", datetime.date(2026, 11, 5))
+    assert (item.title, item.next_date) == ("Spotify Family", overdue)
 
-    yura_client.post(url, {**data, "start_date": "2026-11-20"})
+    yura_client.post(url, {**data, "start_date": later.isoformat()})
     item.refresh_from_db()
-    assert item.next_date == datetime.date(2026, 11, 20)
+    assert item.next_date == later
 
 
 def test_pay_now_creates_transaction_and_moves_date(yura_client, home, mono, home_subs):
