@@ -1,6 +1,5 @@
 import hmac
 import json
-import time
 
 from django.conf import settings
 from django.contrib import messages
@@ -19,8 +18,6 @@ from . import bot, devices, telegram, totp
 from .gate import mark_passed, passed
 from .models import BackupCode, SecondFactor, TelegramRequest, TrustedDevice
 
-MAX_ATTEMPTS = 5
-LOCK_SECONDS = 300
 LINK_KEY = "twofactor_link"
 LOGIN_KEY = "twofactor_login"
 SETUP_KEY = "twofactor_totp"
@@ -39,19 +36,6 @@ def next_url(request):
     if url and url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
         return url
     return reverse("core:home")
-
-
-def locked(request):
-    until = request.session.get("twofactor_lock", 0)
-    return max(0, int(until - time.time()))
-
-
-def failed(request):
-    count = request.session.get("twofactor_fails", 0) + 1
-    request.session["twofactor_fails"] = count
-    if count >= MAX_ATTEMPTS:
-        request.session["twofactor_lock"] = time.time() + LOCK_SECONDS
-        request.session["twofactor_fails"] = 0
 
 
 def lock_message(seconds):
@@ -165,8 +149,8 @@ def totp_setup(request):
     request.session[SETUP_KEY] = secret
     error = ""
     if request.method == "POST":
-        wait = locked(request)
-        step = None if wait else totp.matching_step(secret, request.POST.get("code"))
+        code = request.POST.get("code")
+        step, wait = SecondFactor.attempt(request.user, lambda _factor: totp.matching_step(secret, code))
         if step:
             factor = SecondFactor.of(request.user)
             factor.totp_secret = secret
@@ -179,7 +163,6 @@ def totp_setup(request):
         if wait:
             error = lock_message(wait)
         else:
-            failed(request)
             error = _("Код не підійшов. Перевірте час на телефоні й спробуйте новий код.")
     return render(request, "twofactor/totp_setup.html", {
         "qr": totp.qr_svg(totp.uri(secret, request.user.email)),
@@ -203,7 +186,6 @@ def forget_device(request, pk):
 
 def finish(request, trust):
     request.session.pop(LOGIN_KEY, None)
-    request.session.pop("twofactor_fails", None)
     mark_passed(request)
     return next_url(request), trust
 
@@ -243,17 +225,14 @@ def confirm(request):
 
     error = ""
     if request.method == "POST":
-        wait = locked(request)
-        step = None if wait else totp.matching_step(factor.totp_secret, request.POST.get("code"), factor.totp_last_step)
+        code = request.POST.get("code")
+        step, wait = SecondFactor.attempt(request.user, lambda locked: locked.use_totp(code))
         if step:
-            factor.totp_last_step = step
-            factor.save(update_fields=["totp_last_step", "updated_at"])
             url, trust = finish(request, request.POST.get("trust") == "on")
             return done_response(request, url, trust)
         if wait:
             error = lock_message(wait)
         else:
-            failed(request)
             error = _("Код не підійшов. Введіть новий код із застосунку.")
     return render(request, "twofactor/confirm_totp.html", {"error": error})
 
@@ -280,8 +259,9 @@ def confirm_backup(request):
         return redirect(next_url(request))
     error = ""
     if request.method == "POST":
-        wait = locked(request)
-        if not wait and BackupCode.use(request.user, request.POST.get("code")):
+        code = request.POST.get("code")
+        used, wait = SecondFactor.attempt(request.user, lambda _factor: BackupCode.use(request.user, code))
+        if used:
             left = BackupCode.left(request.user)
             messages.warning(request, _("Резервний код використано. Лишилось %(left)s.") % {"left": left})
             url, trust = finish(request, request.POST.get("trust") == "on")
@@ -289,7 +269,6 @@ def confirm_backup(request):
         if wait:
             error = lock_message(wait)
         else:
-            failed(request)
             error = _("Такого коду немає або його вже використано.")
     return render(request, "twofactor/confirm_backup.html", {"error": error})
 

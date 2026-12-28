@@ -3,14 +3,18 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.integrations.crypto import decrypt, encrypt
 
+from . import totp
+
 REQUEST_LIFETIME = timedelta(minutes=10)
 BACKUP_COUNT = 10
+MAX_ATTEMPTS = 5
+LOCK_TIME = timedelta(minutes=5)
 BACKUP_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 
 
@@ -30,6 +34,8 @@ class SecondFactor(models.Model):
     telegram_username = models.CharField(max_length=64, blank=True)
     totp_encrypted = models.TextField(blank=True)
     totp_last_step = models.BigIntegerField(default=0)
+    failed_attempts = models.PositiveSmallIntegerField(_("хибні спроби"), default=0)
+    locked_until = models.DateTimeField(_("заблоковано до"), null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -59,10 +65,33 @@ class SecondFactor(models.Model):
     def totp_secret(self, value):
         self.totp_encrypted = encrypt(value) if value else ""
 
+    def use_totp(self, code):
+        step = totp.matching_step(self.totp_secret, code, self.totp_last_step)
+        if step:
+            self.totp_last_step = step
+        return step
+
     @classmethod
     def of(cls, user):
         factor, _created = cls.objects.get_or_create(user=user)
         return factor
+
+    @classmethod
+    @transaction.atomic
+    def attempt(cls, user, check):
+        cls.of(user)
+        factor = cls.objects.select_for_update().get(user=user)
+        now = timezone.now()
+        if factor.locked_until and factor.locked_until > now:
+            return None, int((factor.locked_until - now).total_seconds())
+        result = check(factor)
+        factor.failed_attempts = 0 if result else factor.failed_attempts + 1
+        factor.locked_until = None
+        if factor.failed_attempts >= MAX_ATTEMPTS:
+            factor.failed_attempts = 0
+            factor.locked_until = now + LOCK_TIME
+        factor.save(update_fields=["failed_attempts", "locked_until", "totp_last_step", "updated_at"])
+        return result, 0
 
 
 class BackupCode(models.Model):

@@ -1,9 +1,13 @@
+import datetime
 import json
+import threading
 import time
 
 import pytest
+from django.db import connection
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.twofactor import devices, telegram, totp
 from apps.twofactor.models import BackupCode, SecondFactor, TelegramRequest, TrustedDevice
@@ -256,3 +260,86 @@ def test_security_page_renders(client, user):
     client.force_login(user)
     page = client.get(reverse("twofactor:security")).content.decode()
     assert "Другий крок після Google" in page
+
+
+def wrong(client, times, url="twofactor:confirm"):
+    for _attempt in range(times):
+        response = client.post(reverse(url), {"code": "000000"})
+    return response
+
+
+def sign_in_again(client, user):
+    client.logout()
+    client.force_login(user)
+
+
+def test_lock_survives_new_login(client, user):
+    with_totp(user)
+    client.force_login(user)
+    wrong(client, 5)
+
+    sign_in_again(client, user)
+    response = client.post(reverse("twofactor:confirm"), {"code": current_code()})
+
+    assert "Забагато спроб" in response.content.decode()
+
+
+def test_attempts_are_counted_across_logins_and_backup_codes(client, user):
+    with_totp(user)
+    codes = BackupCode.issue(user)
+    client.force_login(user)
+    wrong(client, 3)
+    sign_in_again(client, user)
+    wrong(client, 2, "twofactor:confirm_backup")
+
+    response = client.post(reverse("twofactor:confirm_backup"), {"code": codes[0]})
+
+    assert "Забагато спроб" in response.content.decode()
+    assert BackupCode.left(user) == 10
+
+
+def test_lock_ends_and_right_code_clears_attempts(client, user):
+    with_totp(user)
+    client.force_login(user)
+    wrong(client, 5)
+    SecondFactor.objects.filter(user=user).update(locked_until=timezone.now() - datetime.timedelta(seconds=1))
+    wrong(client, 2)
+
+    assert client.post(reverse("twofactor:confirm"), {"code": current_code()}).status_code == 302
+
+    factor = SecondFactor.objects.get(user=user)
+    assert (factor.failed_attempts, factor.locked_until) == (0, None)
+
+
+def test_lock_of_one_person_does_not_touch_others(client, user, olya):
+    with_totp(user)
+    with_totp(olya.user)
+    client.force_login(user)
+    wrong(client, 5)
+
+    client.force_login(olya.user)
+
+    assert client.post(reverse("twofactor:confirm"), {"code": current_code()}).status_code == 302
+
+
+@pytest.mark.skipif(
+    "not __import__('django.db').db.connection.features.has_select_for_update", reason="SQLite has no row locks"
+)
+@pytest.mark.django_db(transaction=True)
+def test_parallel_guesses_cannot_pass_the_limit(user):
+    with_totp(user)
+    checked = []
+
+    def guess():
+        try:
+            SecondFactor.attempt(user, lambda factor: checked.append(1))
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=guess) for _index in range(12)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert len(checked) == 5
