@@ -100,3 +100,11 @@ def test_webhook_rejects_bad_types(client, home, linked):
 
     assert post(client, "s3cret", bad).json()["status"] == "ignored"
     assert not home.transactions.exists()
+
+
+def test_webhook_ignores_former_member(client, home, yura, linked):
+    yura.left_at = timezone.now()
+    yura.save()
+
+    assert post(client, "s3cret", event("w1", -100)).status_code == 404
+    assert not home.transactions.exists()

@@ -3,14 +3,18 @@ from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
+from apps.households.models import Membership
 from apps.households.services import (
     accept_invitation,
+    add_member,
     create_household,
     create_invitation,
     month_spending,
     remove_member,
 )
+from apps.integrations.models import MonobankConnection, ShortcutToken
 from apps.money.models import Transaction
 
 
@@ -111,3 +115,23 @@ def test_cannot_switch_to_foreign_family(client, olya, user_household):
     response = client.post(reverse("households:switch", args=[user_household.pk]))
 
     assert response.status_code == 404
+
+def test_leaving_revokes_bank_and_shortcut_access(home, olya):
+    ShortcutToken.issue(olya)
+    MonobankConnection.objects.create(membership=olya, token_encrypted="x", webhook_secret="s")
+
+    remove_member(olya)
+
+    assert not ShortcutToken.objects.filter(membership=olya).exists()
+    assert not MonobankConnection.objects.filter(membership=olya).exists()
+
+
+def test_rejoining_does_not_revive_old_access(home, olya):
+    _token, raw = ShortcutToken.issue(olya)
+    MonobankConnection.objects.create(membership=olya, token_encrypted="x", webhook_secret="s")
+    Membership.objects.filter(pk=olya.pk).update(left_at=timezone.now())
+
+    add_member(home, olya.user)
+
+    assert ShortcutToken.objects.find(raw) is None
+    assert not MonobankConnection.objects.filter(membership=olya).exists()

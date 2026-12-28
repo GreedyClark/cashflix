@@ -133,7 +133,11 @@ def summary(tx, status):
 @csrf_exempt
 @login_not_required
 def monobank_webhook(request, secret):
-    connection = MonobankConnection.objects.filter(webhook_secret=secret).exclude(webhook_secret="").first()
+    connection = (
+        MonobankConnection.objects.filter(webhook_secret=secret, membership__left_at__isnull=True)
+        .exclude(webhook_secret="")
+        .first()
+    )
     if connection is None:
         return JsonResponse({"status": "unknown"}, status=404)
     if request.method != "POST":

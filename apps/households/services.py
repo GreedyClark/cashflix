@@ -17,6 +17,14 @@ def next_color_slot(household):
     return len(used) % Membership.MAX_COLOR_SLOTS + 1
 
 
+def revoke_access(membership):
+    from apps.integrations.models import MonobankConnection, ShortcutToken
+
+    ShortcutToken.objects.filter(membership=membership).delete()
+    MonobankConnection.objects.filter(membership=membership).delete()
+
+
+@transaction.atomic
 def add_member(household, user, role=Membership.Role.MEMBER):
     membership, created = Membership.objects.get_or_create(
         household=household,
@@ -24,16 +32,19 @@ def add_member(household, user, role=Membership.Role.MEMBER):
         defaults={"role": role, "color_slot": next_color_slot(household)},
     )
     if not created and membership.left_at:
+        revoke_access(membership)
         membership.left_at = None
         membership.save(update_fields=["left_at"])
     return membership
 
 
+@transaction.atomic
 def remove_member(membership):
     if membership.is_owner:
         raise ValueError("Owner cannot leave the household")
     membership.left_at = timezone.now()
     membership.save(update_fields=["left_at"])
+    revoke_access(membership)
 
 
 @transaction.atomic
