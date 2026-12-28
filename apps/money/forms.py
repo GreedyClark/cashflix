@@ -13,6 +13,7 @@ from apps.budgets.periods import Period
 from .models import Account, AccountValuation, Category, Transaction
 
 MonthChoice = Transaction.MonthChoice
+REVIEW = Q(needs_review=True) | Q(duplicate_of__isnull=False) | Q(payment_match__is_confirmed=False)
 SAVING_TITLE = re.compile(r"купівл\w*\s+(валют|долар|євро|злот|usd|eur)|обмін\w*\s+валют|заощадж|накопич|відклад", re.IGNORECASE)
 MAX_AMOUNT = Decimal("999999999.99")
 SAVING_CATEGORY = re.compile(r"заощадж|накопич|відклад", re.IGNORECASE)
@@ -107,7 +108,7 @@ class TransactionFilterForm(forms.Form):
         if data.get("account"):
             queryset = queryset.filter(Q(account_id=data["account"]) | Q(to_account_id=data["account"]))
         if data.get("review"):
-            queryset = queryset.filter(Q(needs_review=True) | Q(duplicate_of__isnull=False))
+            queryset = queryset.filter(REVIEW)
         return queryset
 
     @staticmethod

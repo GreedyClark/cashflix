@@ -4859,6 +4859,11 @@ a.bar-col:hover i {
   margin: 0;
 }
 
+.notice-cf.info {
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-2);
+}
+
 .notice-cf.warn {
   border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
   background: color-mix(in srgb, var(--warn) 10%, transparent);

@@ -49,6 +49,16 @@ def ingest(household, *, account, amount, title, source, occurred_at=None, exter
     if twin and twin.source != source:
         return enrich(twin, guess, title), MERGED
 
+    # imported here because recurring payments are built on top of this app
+    from apps.recurring import matching
+
+    written = matching.merge_into_recorded(
+        household, account=account, kind=kind, amount=amount, title=title, source=source, occurred_at=occurred_at,
+        external_id=external_id,
+    )
+    if written:
+        return written, MERGED
+
     tx = Transaction(
         household=household,
         type=kind,
@@ -70,4 +80,5 @@ def ingest(household, *, account, amount, title, source, occurred_at=None, exter
             tx.save()
     except IntegrityError:
         return household.transactions.get(source=source, external_id=external_id), DUPLICATE
+    matching.recognise(tx)
     return tx, CREATED

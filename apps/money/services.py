@@ -62,6 +62,9 @@ def snapshot(transaction):
             "currency": contribution.currency,
             "note": contribution.note,
         }
+    match = getattr(transaction, "payment_match", None)
+    if match and match.is_confirmed:
+        data["payment_id"] = match.payment_id
     return data
 
 
@@ -110,6 +113,12 @@ def restore(household, data):
     transaction.created_at = created_at
     if data.get("contribution"):
         restore_contribution(transaction, data["contribution"])
+    if data.get("payment_id"):
+        from apps.recurring.matching import close
+
+        payment = household.recurring_payments.filter(pk=data["payment_id"]).first()
+        if payment:
+            close(payment, transaction)
     return transaction
 
 

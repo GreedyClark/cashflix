@@ -134,3 +134,36 @@ class RecurringPayment(models.Model):
             member=self.member,
             source=Transaction.Source.RECURRING,
         )
+
+
+class PaymentAlias(models.Model):
+    payment = models.ForeignKey(RecurringPayment, on_delete=models.CASCADE, related_name="aliases", verbose_name=_("платіж"))
+    key = models.CharField(_("назва від банку"), max_length=80)
+
+    class Meta:
+        verbose_name = _("назва платежу в банку")
+        verbose_name_plural = _("назви платежів у банку")
+        constraints = [models.UniqueConstraint(fields=["payment", "key"], name="unique_payment_alias")]
+
+    def __str__(self):
+        return f"{self.key} → {self.payment}"
+
+
+class PaymentMatch(models.Model):
+    transaction = models.OneToOneField(
+        Transaction, on_delete=models.CASCADE, related_name="payment_match", verbose_name=_("операція")
+    )
+    payment = models.ForeignKey(RecurringPayment, on_delete=models.CASCADE, related_name="matches", verbose_name=_("платіж"))
+    due = models.DateField(_("термін"))
+    is_confirmed = models.BooleanField(_("підтверджено"), default=False)
+
+    class Meta:
+        verbose_name = _("оплата платежу")
+        verbose_name_plural = _("оплати платежів")
+
+    def __str__(self):
+        return f"{self.transaction} → {self.payment}"
+
+    @property
+    def can_undo(self):
+        return self.is_confirmed and self.payment.next_date == self.payment.following_date(self.due)

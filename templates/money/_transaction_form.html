@@ -9,6 +9,22 @@
   </div>
 
   <div class="sheet-body">
+    {% if match and not match.is_confirmed %}
+      <div class="notice-cf warn">
+        <p>{% blocktranslate with name=match.payment.title date=match.due|date:"j E" %}Це оплата регулярного платежу «{{ name }}» за {{ date }}? Якщо так, закриємо його й наступного разу впізнаємо самі.{% endblocktranslate %}</p>
+        <div class="notice-actions">
+          <button class="btn-cf sm primary" type="button" hx-post="{% url 'recurring:match_confirm' transaction.pk %}" hx-swap="none">{% translate "Так, це він" %}</button>
+          <button class="btn-cf sm" type="button" hx-post="{% url 'recurring:match_undo' transaction.pk %}" hx-swap="none">{% translate "Ні" %}</button>
+        </div>
+      </div>
+    {% elif match.can_undo %}
+      <div class="notice-cf info">
+        <p>{% blocktranslate with name=match.payment.title date=match.due|date:"j E" %}Закрила регулярний платіж «{{ name }}» за {{ date }}.{% endblocktranslate %}</p>
+        <div class="notice-actions">
+          <button class="btn-cf sm" type="button" hx-post="{% url 'recurring:match_undo' transaction.pk %}" hx-swap="none">{% translate "Це не він" %}</button>
+        </div>
+      </div>
+    {% endif %}
     {% if transaction.duplicate_of %}
       <div class="notice-cf crit">
         <p>{% blocktranslate with title=transaction.duplicate_of.title date=transaction.duplicate_of.date|date:"j E" %}Схоже на дубль операції «{{ title }}» від {{ date }}: той самий рахунок і сума з різницею в кілька хвилин.{% endblocktranslate %}</p>
@@ -22,7 +38,7 @@
         <p>{% translate "Схоже на купівлю валюти або відкладення. Це не витрата: гроші лишаються вашими. Оберіть «Переказ» і рахунок, куди вони пішли, наприклад валютний або накопичувальний. Тоді прогноз і «Лишилось на місяць» рахуватимуть правильно." %}</p>
         <label class="check-cf"><input type="checkbox" name="keep_expense">{% translate "Все одно записати як витрату" %}</label>
       </div>
-    {% elif maybe_transfer %}
+    {% elif maybe_transfer and not match %}
       <div class="notice-cf warn">
         <p>{% translate "Схоже на переказ між вашими рахунками. Якщо так, оберіть «Переказ» і рахунок зарахування: тоді це не буде ні витратою, ні доходом, а друга половина переказу з'єднається сама." %}</p>
       </div>

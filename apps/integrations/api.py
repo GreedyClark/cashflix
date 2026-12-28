@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 from apps.money.ingest import ingest
 from apps.money.models import Transaction
 from apps.money.rates import RateNotFound, convert_amount
+from apps.recurring.models import PaymentMatch
 
 from . import wallet
 from .models import MonobankAccount, MonobankConnection, ShortcutAttempt, ShortcutToken
@@ -157,6 +158,9 @@ def summary(tx, status, original=""):
         text += " (перевірте категорію)"
     if tx.duplicate_of_id:
         text += " · можливий дубль"
+    match = PaymentMatch.objects.filter(transaction=tx).select_related("payment").first()
+    if match:
+        text += f" · закрито платіж «{match.payment.title}»" if match.is_confirmed else f" · це платіж «{match.payment.title}»? Підтвердьте на сайті"
     return text
 
 

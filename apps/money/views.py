@@ -1,6 +1,5 @@
 from decimal import Decimal
 
-from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -12,11 +11,12 @@ from apps.budgets.months import settle_all
 from apps.core.htmx import toast_response
 from apps.core.params import parse_id
 from apps.goals.services import moved_to_savings
+from apps.recurring import matching
 
 from .accounts import load_accounts, month_flows, rate_changes
 from .categorize import remember
 from .export import build_workbook, file_name
-from .forms import AccountForm, TransactionFilterForm, TransactionForm, ValuationForm
+from .forms import REVIEW, AccountForm, TransactionFilterForm, TransactionForm, ValuationForm
 from .models import Account
 from .rates import RateNotFound
 from .totals import by_day
@@ -53,7 +53,7 @@ def transaction_list(request):
     period = form.period
     selected_day = form.selected_day()
 
-    base = household.transactions.select_related("category", "account", "to_account", "member__user")
+    base = household.transactions.select_related("category", "account", "to_account", "member__user", "payment_match")
     month_transactions = form.filter(base, by_day=False)
     transactions = form.filter(base)
 
@@ -88,7 +88,7 @@ def transaction_list(request):
         "is_filtered": any(form.cleaned_data.get(name) for name in filter_names),
         "has_any": household.transactions.exists(),
         "has_accounts": household.accounts.filter(is_archived=False).exists(),
-        "review_count": household.transactions.filter(Q(needs_review=True) | Q(duplicate_of__isnull=False)).count(),
+        "review_count": household.transactions.filter(REVIEW).count(),
         "refresh_filters": bool(request.headers.get("HX-Request")),
     }
     template = "money/_transaction_results.html" if request.headers.get("HX-Request") else "money/transaction_list.html"
@@ -102,7 +102,7 @@ def transaction_export(request):
         data["month"] = household.period().key
     form = TransactionFilterForm(data, household=household)
     form.is_valid()
-    base = household.transactions.select_related("category", "account", "to_account", "member__user")
+    base = household.transactions.select_related("category", "account", "to_account", "member__user", "payment_match")
     transactions = form.filter(base).order_by("date", "created_at")
     content = build_workbook(household, transactions, timezone.localdate())
     response = HttpResponse(content, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -110,7 +110,7 @@ def transaction_export(request):
     return response
 
 
-CHANGED = ("transactionsChanged", "accountsChanged", "closeModal")
+CHANGED = ("transactionsChanged", "accountsChanged", "paymentsChanged", "closeModal")
 
 
 def transaction_form(request, transaction=None, initial=None):
@@ -135,8 +135,12 @@ def transaction_form(request, transaction=None, initial=None):
             message = _("Операцію додано") if is_new else _("Зміни збережено")
             if tx.is_transfer and absorb_halves(tx):
                 message = _("Збережено як переказ і об'єднано з другою половиною")
+            closed = matching.recognise(tx) if is_new else None
+            if closed:
+                message = _("Операцію додано, платіж «%(name)s» закрито") % {"name": closed.title}
             return toast_response(request, message, events=CHANGED)
     context = {
+        "match": getattr(transaction, "payment_match", None),
         "form": form,
         "transaction": transaction,
         "maybe_transfer": transaction is not None and not transaction.is_transfer and looks_like_transfer(transaction),
@@ -170,6 +174,10 @@ def transaction_delete(request, pk):
         return render(request, "money/_transaction_delete.html", {"transaction": transaction})
 
     request.session[UNDO_KEY] = snapshot(transaction)
+    match = getattr(transaction, "payment_match", None)
+    if match and match.payment.is_manual:
+        matching.undo(match, forget=False)
+        transaction = request.household.transactions.get(pk=pk)
     transaction.delete()
     return toast_response(request, _("Операцію видалено"), reverse("money:transaction_undo"), events=CHANGED)
 
@@ -253,9 +261,12 @@ def account_edit(request, pk):
     return account_form(request, get_object_or_404(request.household.accounts, pk=pk))
 
 
-@require_POST
 def account_archive(request, pk):
     account = get_object_or_404(request.household.accounts, pk=pk)
+    if request.method != "POST":
+        shown = load_accounts(request.household, timezone.localdate(), archived=account.is_archived)
+        account = next(item for item in shown if item.pk == account.pk)
+        return render(request, "money/_account_archive.html", {"account": account})
     account.is_archived = not account.is_archived
     account.save(update_fields=["is_archived"])
     message = _("Рахунок перенесено в архів") if account.is_archived else _("Рахунок повернуто з архіву")

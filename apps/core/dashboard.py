@@ -248,7 +248,7 @@ class Overview:
         return payments
 
     def recent(self, count=8):
-        items = self.transactions.select_related("category", "account", "to_account", "member__user")[:count]
+        items = self.transactions.select_related("category", "account", "to_account", "member__user", "payment_match")[:count]
         days = []
         for tx in items:
             if not days or days[-1]["date"] != tx.date:

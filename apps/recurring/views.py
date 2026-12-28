@@ -12,7 +12,9 @@ from apps.core.htmx import toast_response
 from apps.money.models import Transaction
 from apps.money.rates import RateNotFound
 
+from . import matching
 from .forms import PayForm, PaymentForm
+from .models import PaymentMatch
 from .services import first_date_from, in_base, monthly_amount, pay_now, unpaid_until
 
 CHANGED = ("paymentsChanged", "closeModal")
@@ -121,6 +123,26 @@ def payment_pay(request, pk):
             message = _("Операцію додано, наступний платіж перенесено") if tx else _("Цей платіж уже записано")
             return toast_response(request, message, events=PAID)
     return render(request, "recurring/_payment_pay.html", {"form": form, "payment": payment})
+
+
+def household_match(request, pk):
+    matches = PaymentMatch.objects.select_related("payment", "transaction")
+    return get_object_or_404(matches, transaction_id=pk, transaction__household=request.household)
+
+
+@require_POST
+def match_confirm(request, pk):
+    match = household_match(request, pk)
+    message = _("Платіж «%(name)s» закрито") if matching.confirm(match) else _("Цей платіж уже записано")
+    return toast_response(request, message % {"name": match.payment.title}, events=PAID)
+
+
+@require_POST
+def match_undo(request, pk):
+    match = household_match(request, pk)
+    message = _("Платіж «%(name)s» знову чекає на оплату") if match.is_confirmed else _("Зрозуміло, це окрема операція")
+    matching.undo(match)
+    return toast_response(request, message % {"name": match.payment.title}, events=PAID)
 
 
 @require_POST
