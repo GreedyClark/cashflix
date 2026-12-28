@@ -100,7 +100,7 @@ Optional settings in `.env`:
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. Redirect URI: `http://127.0.0.1:8000/accounts/google/login/callback/` |
 | `TELEGRAM_BOT_TOKEN` | Telegram confirmation and reminders |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web push. Generate with `python manage.py vapid_keys` |
-| `CRON_SECRET` | The daily job URL `/tasks/daily/<secret>/` (NBU rates, recurring payments, reminders) |
+| `CRON_SECRET` | The job URL `/tasks/daily/<secret>/`, called hourly (NBU rates, recurring payments, reminders) |
 
 ## Tests
 
@@ -110,4 +110,4 @@ pytest
 
 ## Deployment
 
-The demo runs on Render (free web service) with a Neon PostgreSQL database. cron-job.org calls `/tasks/daily/<CRON_SECRET>/` to load exchange rates, create due recurring payments and send reminders. All secrets live in Render environment variables.
+The demo runs on Render (free web service) with a Neon PostgreSQL database. cron-job.org calls `/tasks/daily/<CRON_SECRET>/` every hour to load exchange rates, create due recurring payments and send reminders. All secrets live in Render environment variables.

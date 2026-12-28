@@ -110,7 +110,10 @@ def deliver(user, items, chat_id):
             pass
     if push.configured():
         title, body = push_text(items)
-        sent += push.send_all(user, title, body, reverse("core:home"))
+        try:
+            sent += push.send_all(user, title, body, reverse("core:home"))
+        except Exception:
+            log.exception("Push reminder failed for user %s", user.pk)
     return sent
 
 
@@ -137,11 +140,21 @@ def remind(user, now, today):
     notify = NotifySettings.of(user)
     if notify.last_sent_on == today or now.time() < notify.remind_at:
         return False
-    notify.last_sent_on = today
-    notify.save(update_fields=["last_sent_on"])
     items = due_items(user, today)
-    if not items:
+    if not items or not claim(notify, today):
         return False
     factor = SecondFactor.objects.filter(user=user).first()
     chat_id = factor.telegram_chat_id if factor and notify.telegram else None
-    return bool(deliver(user, items, chat_id))
+    sent = 0
+    try:
+        sent = deliver(user, items, chat_id)
+    finally:
+        if not sent:
+            NotifySettings.objects.filter(pk=notify.pk).update(last_sent_on=notify.last_sent_on)
+    return bool(sent)
+
+
+def claim(notify, today):
+    # two runs may overlap, so only the one that changes the row sends the reminder
+    free = NotifySettings.objects.filter(pk=notify.pk).exclude(last_sent_on=today)
+    return bool(free.update(last_sent_on=today))

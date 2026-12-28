@@ -311,3 +311,48 @@ def test_unexpected_error_for_one_person_does_not_stop_others(flat, yura, olya, 
 
     assert reminders.send_reminders(NINE) == 1
     assert reached == [olya.user]
+
+
+@override_settings(TELEGRAM_BOT_TOKEN="123:abc")
+def test_failed_reminder_is_sent_again_the_same_day(flat, yura, linked, outbox, usd_rate, monkeypatch):
+    working = telegram.call
+
+    def down(method, payload=None):
+        raise telegram.TelegramError("down")
+
+    monkeypatch.setattr(telegram, "call", down)
+    assert reminders.send_reminders(NINE) == 0
+    assert NotifySettings.of(yura.user).last_sent_on is None
+
+    monkeypatch.setattr(telegram, "call", working)
+    hour = datetime.timedelta(hours=1)
+    assert reminders.send_reminders(NINE + hour) == 1
+    assert reminders.send_reminders(NINE + 2 * hour) == 0
+    assert len(messages_of(outbox)) == 1
+
+
+@override_settings(TELEGRAM_BOT_TOKEN="123:abc", VAPID_PUBLIC_KEY="pub", VAPID_PRIVATE_KEY="priv")
+def test_push_crash_does_not_repeat_telegram(flat, yura, linked, outbox, usd_rate, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(push, "send_all", boom)
+
+    assert reminders.send_reminders(NINE) == 1
+    assert reminders.send_reminders(NINE + datetime.timedelta(hours=1)) == 0
+    assert len(messages_of(outbox)) == 1
+
+
+@override_settings(TELEGRAM_BOT_TOKEN="123:abc")
+def test_overlapping_runs_send_one_reminder(flat, yura, linked, outbox, usd_rate, monkeypatch):
+    deliver = reminders.deliver
+
+    def deliver_during_second_run(*args):
+        monkeypatch.setattr(reminders, "deliver", deliver)
+        assert reminders.send_reminders(NINE) == 0
+        return deliver(*args)
+
+    monkeypatch.setattr(reminders, "deliver", deliver_during_second_run)
+
+    assert reminders.send_reminders(NINE) == 1
+    assert len(messages_of(outbox)) == 1
