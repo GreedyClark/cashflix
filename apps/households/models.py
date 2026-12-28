@@ -1,3 +1,4 @@
+import math
 import secrets
 from datetime import timedelta
 
@@ -167,4 +168,4 @@ class Invitation(models.Model):
 
     @property
     def days_left(self):
-        return max(0, (self.expires_at - timezone.now()).days)
+        return max(0, math.ceil((self.expires_at - timezone.now()) / timedelta(days=1)))

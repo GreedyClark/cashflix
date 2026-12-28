@@ -48,7 +48,7 @@ The interface is in Ukrainian.
 
 **Security.** Google sign-in. Two-factor confirmation through Telegram or an authenticator app, with backup codes. Bank tokens and API keys stay encrypted in the database (Fernet).
 
-**AI assistant.** Each family adds its own free Gemini key. The assistant receives category totals only, without shop names or account names.
+**AI assistant.** Each family adds its own free Gemini key. The assistant receives totals only (categories, limits, recurring payments, goals), without the names of shops, accounts or goals.
 
 **PWA.** You can install CashFlix on a phone home screen and get push notifications.
 

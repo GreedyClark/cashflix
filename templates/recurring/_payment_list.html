@@ -6,7 +6,7 @@
       <div>
         <p class="eyebrow">{% translate "Обов'язкові витрати" %}</p>
         <div class="bud-value num">{{ monthly|money:currency }}</div>
-        <span class="bud-hint">{% blocktranslate count counter=count %}на місяць · {{ counter }} активний платіж{% plural %}на місяць · {{ counter }} активних платежів{% endblocktranslate %}</span>
+        <span class="bud-hint">{% translate "на місяць" %} · {{ count|plural:"активний платіж,активні платежі,активних платежів" }}</span>
       </div>
       <div>
         <p class="eyebrow">{% translate "Частка доходу" %}</p>
@@ -42,7 +42,7 @@
                 {% elif payment.days_left < 0 %}{% blocktranslate with date=payment.next_date|date:"j E" %}мав бути {{ date }}{% endblocktranslate %}
                 {% elif payment.days_left == 0 %}{% translate "сьогодні" %}
                 {% elif payment.days_left == 1 %}{% translate "завтра" %}
-                {% elif payment.days_left <= 7 %}{% blocktranslate count counter=payment.days_left %}через {{ counter }} день{% plural %}через {{ counter }} дн.{% endblocktranslate %}
+                {% elif payment.days_left <= 7 %}{% translate "через" %} {{ payment.days_left|plural:"день,дні,днів" }}
                 {% else %}{{ payment.next_date|date:"j E" }}{% endif %}
               </span>
             </span>

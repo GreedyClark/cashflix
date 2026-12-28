@@ -21,7 +21,7 @@ def guest(django_user_model):
 
 def test_invitation_is_active_for_a_week(invitation):
     assert invitation.is_active
-    assert invitation.days_left == 6
+    assert invitation.days_left == 7
     assert len(invitation.token) >= 20
 
 

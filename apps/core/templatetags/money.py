@@ -38,5 +38,23 @@ def day_label(value):
 
 
 @register.filter
+def currency_sign(code):
+    return SYMBOLS.get(code, code)
+
+
+@register.filter
+def plural(number, forms):
+    one, few, many = forms.split(",")
+    tail, last = abs(int(number)) % 100, abs(int(number)) % 10
+    if last == 1 and tail != 11:
+        word = one
+    elif last in (2, 3, 4) and tail not in (12, 13, 14):
+        word = few
+    else:
+        word = many
+    return f"{number} {word}"
+
+
+@register.filter
 def absolute(value):
     return abs(value) if value is not None else value

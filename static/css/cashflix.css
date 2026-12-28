@@ -6147,3 +6147,51 @@ input[type="date"]::-webkit-date-and-time-value {
   font-weight: 400;
   color: var(--ink-tertiary);
 }
+
+
+/* Very large amounts on narrow phones */
+
+@media (max-width: 767px) {
+  .bud-sum,
+  .bud-kpis > div,
+  .kpi-money b {
+    min-width: 0;
+  }
+
+  .bud-sum {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kpi-value,
+  .bud-value,
+  .hero-num,
+  .kpi-money b,
+  .account-balance {
+    overflow-wrap: anywhere;
+  }
+
+  .kpi-money b {
+    text-align: right;
+  }
+
+  .lim-nums {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 374px) {
+  .kpi-value {
+    font-size: 17px;
+  }
+
+  .bud-value,
+  .hero-num {
+    font-size: 19px;
+  }
+
+  .kpi-money b,
+  .account-balance {
+    font-size: 13px;
+    letter-spacing: -0.03em;
+  }
+}

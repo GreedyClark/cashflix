@@ -1,0 +1,15 @@
+{% extends "allauth/layouts/base.html" %}
+{% load i18n %}
+
+{% block head_title %}{% translate "Сторінку не знайдено" %}{% endblock head_title %}
+
+{% block content %}
+  <div class="empty">
+    <span class="empty-icon"><c-icon name="search" /></span>
+    <p class="empty-title">{% translate "Сторінку не знайдено" %}</p>
+    <p class="empty-text">{% translate "Можливо, запис уже видалили або посилання неповне." %}</p>
+    <div class="empty-action">
+      <a class="btn-cf" href="{% url 'core:home' %}">{% translate "На головну" %}</a>
+    </div>
+  </div>
+{% endblock content %}

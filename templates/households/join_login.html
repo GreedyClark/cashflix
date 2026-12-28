@@ -1,5 +1,5 @@
 {% extends "account/login.html" %}
-{% load i18n %}
+{% load i18n money %}
 
 {% block head_title %}{% translate "Запрошення" %}{% endblock head_title %}
 
@@ -7,7 +7,7 @@
   <c-invite-card :inviter="inviter" :household="household" />
   <div>
     <h1 class="auth-title">{% translate "Приєднатися до сім'ї" %}</h1>
-    <p class="auth-text">{% blocktranslate with name=household.name count days=invitation.days_left %}Увійдіть через Google, і ви одразу потрапите в «{{ name }}». Запрошення діє ще {{ days }} день.{% plural %}Увійдіть через Google, і ви одразу потрапите в «{{ name }}». Запрошення діє ще {{ days }} дн.{% endblocktranslate %}</p>
+    <p class="auth-text">{% blocktranslate with name=household.name days=invitation.days_left|plural:"день,дні,днів" %}Увійдіть через Google, і ви одразу потрапите в «{{ name }}». Запрошення діє ще {{ days }}.{% endblocktranslate %}</p>
   </div>
 {% endblock login_intro %}
 

@@ -11,7 +11,7 @@
     <section class="panel cat-group">
       <div class="cat-group-head">
         <h2>{{ group.title }}</h2>
-        <span class="bud-hint">{% blocktranslate count counter=group.items|length %}{{ counter }} категорія{% plural %}{{ counter }} категорій{% endblocktranslate %}</span>
+        <span class="bud-hint">{{ group.items|length|plural:"категорія,категорії,категорій" }}</span>
         {% if not archived %}
           <button class="btn-cf sm" type="button" hx-get="{% url 'money:category_create' %}?kind={{ group.kind }}" hx-target="#tx-dialog-body"><c-icon name="plus" />{% translate "Додати" %}</button>
         {% endif %}
@@ -23,7 +23,7 @@
             <span class="cat-row-main">
               <span class="cat-row-name">{{ category.name }}</span>
               <span class="bud-hint">
-                {% blocktranslate count counter=category.count %}{{ counter }} операція{% plural %}{{ counter }} операцій{% endblocktranslate %}{% if category.limit_count %} · {% translate "є ліміт" %}{% endif %}{% if category.payment_count %} · {% translate "є регулярні платежі" %}{% endif %}
+                {{ category.count|plural:"операція,операції,операцій" }}{% if category.limit_count %} · {% translate "є ліміт" %}{% endif %}{% if category.payment_count %} · {% translate "є регулярні платежі" %}{% endif %}
               </span>
             </span>
             <span class="cat-row-month num">
@@ -56,6 +56,6 @@
 
 {% if not archived and archived_count %}
   <a class="acc-archived" href="{% url 'money:categories' %}?archived=1">
-    <c-icon name="archive" />{% blocktranslate count counter=archived_count %}{{ counter }} категорія в архіві{% plural %}{{ counter }} категорій в архіві{% endblocktranslate %}<span>{% translate "Показати" %}</span>
+    <c-icon name="archive" />{{ archived_count|plural:"категорія,категорії,категорій" }} {% translate "в архіві" %}<span>{% translate "Показати" %}</span>
   </a>
 {% endif %}

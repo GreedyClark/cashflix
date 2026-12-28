@@ -1,0 +1,15 @@
+{% extends "allauth/layouts/base.html" %}
+{% load i18n %}
+
+{% block head_title %}{% translate "Немає доступу" %}{% endblock head_title %}
+
+{% block content %}
+  <div class="empty">
+    <span class="empty-icon"><c-icon name="shield-lock" /></span>
+    <p class="empty-title">{% translate "Немає доступу" %}</p>
+    <p class="empty-text">{% translate "Цю дію може виконати лише власник сім'ї." %}</p>
+    <div class="empty-action">
+      <a class="btn-cf" href="{% url 'core:home' %}">{% translate "На головну" %}</a>
+    </div>
+  </div>
+{% endblock content %}

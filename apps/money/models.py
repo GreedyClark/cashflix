@@ -348,12 +348,24 @@ class Transaction(models.Model):
         if errors:
             raise ValidationError(errors)
 
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        loaded = dict(zip(field_names, values))
+        instance.stored = tuple(loaded.get(name) for name in ("amount", "rate", "amount_base"))
+        return instance
+
     def save(self, *args, **kwargs):
         currency_changed = self.currency != self.account.currency
         self.currency = self.account.currency
         if self.rate is None or currency_changed:
             self.rate = convert_rate(self.currency, self.household.base_currency, self.date)
-        self.amount_base = (self.amount * self.rate).quantize(CENT, rounding=ROUND_HALF_UP)
+        # the saved rate is rounded, so an untouched amount keeps its exact total
+        amount, rate, amount_base = getattr(self, "stored", (None, None, None))
+        if amount_base is not None and (amount, rate) == (self.amount, self.rate):
+            self.amount_base = amount_base
+        else:
+            self.amount_base = (self.amount * self.rate).quantize(CENT, rounding=ROUND_HALF_UP)
 
         if self.is_transfer and self.to_amount is None:
             if self.to_account.currency == self.currency:

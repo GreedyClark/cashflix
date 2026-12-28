@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n money %}
 <form class="tx-form limit-form" novalidate
       hx-post="{% if limit %}{% url 'budgets:limit_edit' limit.pk %}{% else %}{% url 'budgets:limit_create' %}{% endif %}"
       hx-target="#tx-dialog-body" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
@@ -51,7 +51,7 @@
     <div class="field-cf only-amount{% if form.amount.errors %} has-error{% endif %}">
       <label class="amount-field">
         {% include "budgets/_amount_input.html" %}
-        <span class="amount-cur static">{% translate "₴ / міс." %}</span>
+        <span class="amount-cur static">{{ request.household.base_currency|currency_sign }}{% translate " / міс." %}</span>
       </label>
       {% for error in form.amount.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
       <div id="limit-hints" hx-get="{% url 'budgets:limit_hints' %}" hx-trigger="load, change from:closest form"

@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n money %}
 <form class="tx-form" novalidate hx-post="{% url 'money:category_merge' source.pk %}" hx-target="#tx-dialog-body" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
   {% csrf_token %}
   <div class="sheet-head">
@@ -8,7 +8,7 @@
 
   <div class="sheet-body">
     <p class="panel-text">
-      {% blocktranslate with name=source.name count counter=count %}{{ counter }} операція, ліміти й регулярні платежі з «{{ name }}» перейдуть у категорію, яку оберете. Сама «{{ name }}» зникне.{% plural %}{{ counter }} операцій, ліміти й регулярні платежі з «{{ name }}» перейдуть у категорію, яку оберете. Сама «{{ name }}» зникне.{% endblocktranslate %}
+      {% blocktranslate with name=source.name operations=count|plural:"операція,операції,операцій" %}{{ operations }}, ліміти й регулярні платежі з «{{ name }}» перейдуть у категорію, яку оберете. Сама «{{ name }}» зникне.{% endblocktranslate %}
     </p>
     <fieldset class="field-cf{% if form.target.errors %} has-error{% endif %}">
       <legend class="f-label">{% translate "Перенести в" %}</legend>

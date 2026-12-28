@@ -22,7 +22,7 @@
   <section class="panel kpi kpi-left">
     <div class="kpi-top"><span>{% translate "Лишилось на місяць" %}</span></div>
     <div class="kpi-value num{% if kpis.left < 0 %} bad{% endif %}">{{ kpis.left|money:currency }}</div>
-    <div class="kpi-note">{% if kpis.saved %}{% blocktranslate with amount=kpis.saved|money:currency %}дохід − витрати − відкладено {{ amount }}{% endblocktranslate %}{% else %}{% translate "дохід − витрати" %}{% endif %}</div>
+    <div class="kpi-note">{% if kpis.saved < 0 %}{% blocktranslate with amount=kpis.saved|absolute|money:currency %}дохід − витрати + взято із заощаджень {{ amount }}{% endblocktranslate %}{% elif kpis.saved %}{% blocktranslate with amount=kpis.saved|money:currency %}дохід − витрати − відкладено {{ amount }}{% endblocktranslate %}{% else %}{% translate "дохід − витрати" %}{% endif %}</div>
     <div class="kpi-money">
       <span title="{% translate 'Картки й готівка' %}">{% translate "Живі гроші" %} <b class="num">{{ kpis.live|money:currency }}</b></span>
       <span title="{% translate 'Усі рахунки, заощадження й інвестиції' %}">{% translate "Капітал" %} <b class="num">{{ kpis.capital|money:currency }}</b></span>
@@ -49,7 +49,7 @@
   <section class="panel kpi">
     <div class="kpi-top"><span>{% translate "Заощаджено" %}</span></div>
     <div class="kpi-value num{% if kpis.savings is not None and kpis.savings < 0 %} bad{% endif %}">{% if kpis.savings is not None %}{{ kpis.savings }}<small>%</small>{% else %}—{% endif %}</div>
-    <div class="kpi-note">{% if kpis.savings is None %}{% translate "прогноз з'явиться з 5-го дня місяця" %}{% elif kpis.savings < 0 %}{% translate "витрати можуть перевищити дохід" %}{% elif kpis.expected %}{% blocktranslate with amount=kpis.expected|money:currency %}прогноз з очікуваним доходом {{ amount }}{% endblocktranslate %}{% else %}{% translate "прогноз на кінець місяця" %}{% endif %}</div>
+    <div class="kpi-note">{% if kpis.savings is None and day >= 5 %}{% translate "додайте дохід, щоб побачити прогноз" %}{% elif kpis.savings is None %}{% translate "прогноз з'явиться з 5-го дня місяця" %}{% elif kpis.savings < 0 %}{% translate "витрати можуть перевищити дохід" %}{% elif kpis.expected %}{% blocktranslate with amount=kpis.expected|money:currency %}прогноз з очікуваним доходом {{ amount }}{% endblocktranslate %}{% else %}{% translate "прогноз на кінець місяця" %}{% endif %}</div>
     <div class="kpi-spark" data-chart="savings"></div>
   </section>
 </div>
@@ -126,6 +126,10 @@
           <dt>{% translate "Можна витрачати до кінця місяця" %}</dt>
           <dd class="num">{{ spending.room_per_day|money:currency }}{% translate "/день" %}</dd>
           <dd class="mini-sub">{% if spending.recurring_left %}{% blocktranslate with amount=spending.recurring_left|money:currency %}вже без регулярних платежів ({{ amount }}){% endblocktranslate %}{% else %}{% translate "щоб не вийти за дохід" %}{% endif %}</dd>
+        {% elif spending.room == 0 %}
+          <dt>{% translate "Можна витрачати до кінця місяця" %}</dt>
+          <dd>—</dd>
+          {% if not kpis.earned %}<dd class="mini-sub">{% translate "порахуємо, коли з'явиться дохід" %}</dd>{% endif %}
         {% else %}
           <dt>{% translate "Не вистачає до кінця місяця" %}</dt>
           <dd class="num bad">{{ spending.room|absolute|money:currency }}</dd>
@@ -219,7 +223,7 @@
                 <span class="tx-icon tone-{{ payment.category.color_slot }}"><c-cat-icon :category="payment.category" /></span>
                 <span class="cat-row-main">
                   <span class="cat-row-name">{{ payment.title }}</span>
-                  <span class="bud-hint">{% if payment.days_left < 0 %}<span class="due-tag late">{% blocktranslate count days=payment.days_left|absolute %}прострочено {{ days }} день{% plural %}прострочено {{ days }} дн.{% endblocktranslate %}</span>{% elif payment.days_left == 0 %}<span class="due-tag today">{% translate "сьогодні" %}</span>{% elif payment.days_left == 1 %}{% translate "завтра" %}{% else %}{{ payment.next_date|date:"j E" }}{% endif %} · {{ payment.account.name }}</span>
+                  <span class="bud-hint">{% if payment.days_left < 0 %}<span class="due-tag late">{% translate "прострочено" %} {{ payment.days_left|absolute|plural:"день,дні,днів" }}</span>{% elif payment.days_left == 0 %}<span class="due-tag today">{% translate "сьогодні" %}</span>{% elif payment.days_left == 1 %}{% translate "завтра" %}{% else %}{{ payment.next_date|date:"j E" }}{% endif %} · {{ payment.account.name }}</span>
                 </span>
                 <span class="pay-amount num{% if payment.type == 'income' %} plus{% endif %}">{% if payment.is_approximate %}≈ {% endif %}{% if payment.type == 'income' %}+{% endif %}{{ payment.amount|money:payment.pay_currency }}</span>
                 {% if payment.is_manual %}<button class="btn-cf sm{% if payment.days_left <= 1 %} primary{% endif %}" type="button" hx-get="{% url 'recurring:payment_pay' payment.pk %}" hx-target="#tx-dialog-body">{% if payment.type == 'income' %}{% translate "Отримав" %}{% else %}{% translate "Оплатив" %}{% endif %}</button>{% endif %}
@@ -280,7 +284,7 @@
             <div class="goal-body">
               <div class="goal-name"><c-cat-icon :category="item.goal" />{{ item.goal.name }}</div>
               <div class="goal-meta num">{% blocktranslate with saved=item.saved|money:item.goal.currency target=item.goal.target_amount|money:item.goal.currency left=item.left|money:item.goal.currency %}{{ saved }} з {{ target }} · лишилось {{ left }}{% endblocktranslate %}</div>
-              {% if item.monthly %}<div class="goal-plan">{% blocktranslate with amount=item.monthly|money:item.goal.currency date=item.goal.deadline|date:"F Y"|lower %}Відкладайте {{ amount }} щомісяця, щоб встигнути до {{ date }}{% endblocktranslate %}</div>{% endif %}
+              {% if item.monthly %}<div class="goal-plan">{% blocktranslate with amount=item.monthly|money:item.goal.currency date=item.goal.deadline|date:"E Y" %}Відкладайте {{ amount }} щомісяця, щоб встигнути до {{ date }}{% endblocktranslate %}</div>{% endif %}
             </div>
           </div>
         {% empty %}

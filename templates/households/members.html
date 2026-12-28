@@ -9,7 +9,7 @@
       <p class="eyebrow">{% translate "Сім'я" %}</p>
       <h1 class="page-title">{{ request.household.name }}</h1>
       <p class="page-meta">
-        {% blocktranslate count counter=memberships|length %}{{ counter }} учасник{% plural %}{{ counter }} учасники{% endblocktranslate %}
+        {{ memberships|length|plural:"учасник,учасники,учасників" }}
         · {% translate "основна валюта" %} {{ request.household.get_base_currency_display|lower }}
       </p>
     </div>
@@ -115,7 +115,7 @@
           <article class="member-card invite-ready">
             <div class="member-card-top">
               <span class="invite-icon"><c-icon name="link" /></span>
-              <span class="role-cf">{% blocktranslate count days=invitation.days_left %}ще {{ days }} день{% plural %}ще {{ days }} дн.{% endblocktranslate %}</span>
+              <span class="role-cf">{% translate "ще" %} {{ invitation.days_left|plural:"день,дні,днів" }}</span>
             </div>
             <div>
               <div class="member-name">{% translate "Посилання готове" %}</div>

@@ -93,12 +93,12 @@ def goals_block(household, today):
     lines = ["Цілі:"]
     for item in items:
         goal = item["goal"]
-        parts = [f"відкладено {money(item['saved'], goal.currency)} з {money(goal.target_amount, goal.currency)} ({item['progress']}%)"]
+        parts = [f"відкладено {money(item['saved'], goal.currency)} ({item['progress']}%)"]
         if goal.deadline:
             parts.append(f"до {dateformat.format(goal.deadline, 'j E Y')}")
         if item["monthly"]:
             parts.append(f"треба {money(item['monthly'], goal.currency)} на місяць")
-        lines.append(line(goal.name, ", ".join(parts)))
+        lines.append(line(f"ціль на {money(goal.target_amount, goal.currency)}", ", ".join(parts)))
     return lines
 
 

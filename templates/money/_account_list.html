@@ -53,7 +53,7 @@
 {% if not archived and archived_count %}
   <a class="acc-archived" href="?archived=1">
     <c-icon name="archive" />
-    {% blocktranslate count counter=archived_count %}{{ counter }} рахунок в архіві{% plural %}{{ counter }} рахунки в архіві{% endblocktranslate %}
+    {{ archived_count|plural:"рахунок,рахунки,рахунків" }} {% translate "в архіві" %}
     <span>{% translate "Показати" %}</span>
   </a>
 {% endif %}

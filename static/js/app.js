@@ -23,8 +23,12 @@ document.addEventListener("click", function (event) {
 });
 
 document.body.addEventListener("htmx:afterSwap", function (event) {
+  // parts of a form also load themselves, and a late answer must not reopen a closed dialog
+  if (event.detail.target.id !== "tx-dialog-body" || event.detail.requestConfig.verb !== "get") {
+    return;
+  }
   var dialog = event.detail.target.closest("dialog");
-  if (dialog && !dialog.open && event.detail.requestConfig.verb === "get") {
+  if (!dialog.open) {
     dialog.showModal();
   }
 });

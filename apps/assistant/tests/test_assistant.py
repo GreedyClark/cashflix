@@ -54,7 +54,7 @@ def test_briefing_has_numbers_but_no_private_details(home, mono, food, yura):
 
     assert "Продукти" in text
     assert "486\xa0₴" in text
-    assert "Відпустка" in text
+    assert "Відпустка" not in text and "ціль на 60" in text
     for private in ("Сільпо", "Оболонь", "маму", mono.name, yura.user.name, yura.user.email):
         assert private not in text
 
