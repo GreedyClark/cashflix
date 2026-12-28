@@ -74,7 +74,13 @@
       <div class="empty">
         <span class="empty-icon"><c-icon name="receipt" /></span>
         <p class="empty-title">{% translate "Операцій ще немає" %}</p>
-        <p class="empty-text">{% translate "Скоро тут можна буде додати першу витрату, а оплати Apple Pay з'являтимуться самі." %}</p>
+        {% if has_accounts %}
+          <p class="empty-text">{% translate "Додайте першу витрату або підключіть шорткат, щоб оплати Apple Pay з'являлися самі." %}</p>
+          <div class="empty-action"><button class="btn-cf primary" type="button" hx-get="{% url 'money:transaction_create' %}" hx-target="#tx-dialog-body"><c-icon name="plus" />{% translate "Додати операцію" %}</button></div>
+        {% else %}
+          <p class="empty-text">{% translate "Почніть із рахунку: картки або готівки. Після цього можна записувати витрати." %}</p>
+          <div class="empty-action"><button class="btn-cf primary" type="button" hx-get="{% url 'money:account_create' %}" hx-target="#tx-dialog-body"><c-icon name="plus" />{% translate "Додати рахунок" %}</button></div>
+        {% endif %}
       </div>
     {% endif %}
   </section>

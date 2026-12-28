@@ -88,6 +88,7 @@ def transaction_list(request):
         "balance": earned - spent - saved,
         "is_filtered": any(form.cleaned_data.get(name) for name in filter_names),
         "has_any": household.transactions.exists(),
+        "has_accounts": household.accounts.filter(is_archived=False).exists(),
         "review_count": household.transactions.filter(Q(needs_review=True) | Q(duplicate_of__isnull=False)).count(),
         "refresh_filters": bool(request.headers.get("HX-Request")),
     }
@@ -145,6 +146,8 @@ def transaction_form(request, transaction=None, initial=None):
 
 
 def transaction_create(request):
+    if not request.household.accounts.filter(is_archived=False).exists():
+        return render(request, "money/_need_account.html")
     initial = {name: request.GET[name] for name in ("type", "account", "to_account") if request.GET.get(name)}
     return transaction_form(request, initial=initial)
 

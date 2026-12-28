@@ -2670,6 +2670,7 @@ a.bar-col:hover i {
   gap: 16px;
   padding: 16px 22px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .sheet-foot {
@@ -3048,6 +3049,10 @@ a.bar-col:hover i {
 }
 
 @media (max-width: 767px) {
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
   .sheet-cf {
     width: 100%;
     max-width: none;
@@ -3197,6 +3202,7 @@ a.bar-col:hover i {
   .overview-cols {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
   }
 
   .overview-col {

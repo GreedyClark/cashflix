@@ -102,7 +102,7 @@ def test_broken_due_date_is_rejected(client, due, home, yura):
     "money:transaction_create", "money:account_create", "money:category_create",
     "goals:goal_create", "recurring:payment_create", "budgets:limit_create",
 ])
-def test_forms_block_the_button_while_saving(client, yura, url_name):
+def test_forms_block_the_button_while_saving(client, yura, mono, url_name):
     client.force_login(yura.user)
 
     assert 'hx-disabled-elt="find button[type=submit]"' in client.get(reverse(url_name)).content.decode()

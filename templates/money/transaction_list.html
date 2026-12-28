@@ -33,7 +33,7 @@
   </form>
 
   <div id="tx-results" class="tx-results"
-       hx-get="{% url 'money:transactions' %}" hx-trigger="transactionsChanged from:body" hx-include="#tx-filter" hx-disinherit="*">
+       hx-get="{% url 'money:transactions' %}" hx-trigger="accountsChanged from:body" hx-include="#tx-filter" hx-disinherit="*">
     {% include "money/_transaction_results.html" %}
   </div>
 

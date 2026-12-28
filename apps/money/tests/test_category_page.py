@@ -73,7 +73,7 @@ def test_rename_to_existing_name_is_rejected(yura_client, food, cafe):
     assert "name" in response.context["form"].errors
 
 
-def test_archive_hides_from_transaction_form(yura_client, home, cafe):
+def test_archive_hides_from_transaction_form(yura_client, home, mono, cafe):
     yura_client.post(reverse("money:category_archive", args=[cafe.pk]))
     cafe.refresh_from_db()
     assert cafe.is_archived

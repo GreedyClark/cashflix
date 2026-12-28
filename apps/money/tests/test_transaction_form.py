@@ -306,3 +306,17 @@ def test_undo_after_account_is_deleted(yura_client, home, silpo):
 
 def test_undo_with_nothing_to_restore(yura_client, home):
     assert "Операцію повернуто" not in yura_client.post(reverse("money:transaction_undo")).content.decode()
+
+
+def test_new_family_is_led_to_first_account(yura_client, home):
+    form = yura_client.get(reverse("money:transaction_create")).content.decode()
+    page = yura_client.get(reverse("money:transactions")).content.decode()
+
+    for html in (form, page):
+        assert "Додати рахунок" in html and reverse("money:account_create") in html
+
+
+def test_empty_operations_offer_first_expense(yura_client, home, mono):
+    page = yura_client.get(reverse("money:transactions")).content.decode()
+
+    assert "Додати операцію" in page and "Додати рахунок" not in page

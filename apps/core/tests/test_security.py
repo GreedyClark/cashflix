@@ -32,3 +32,12 @@ def test_interface_stays_ukrainian_for_english_browser(client, yura):
     client.force_login(yura.user)
     response = client.get("/", headers={"Accept-Language": "en-US,en;q=0.9"})
     assert response["Content-Language"] == "uk"
+
+
+def test_pages_do_not_load_anything_from_other_sites(client, yura):
+    login = client.get(reverse("account_login"))
+    client.force_login(yura.user)
+
+    for response in (login, client.get("/")):
+        assert "fonts.g" not in response.content.decode()
+        assert "fonts.g" not in response["Content-Security-Policy"]

@@ -6,7 +6,7 @@
 {% block content %}
   <div id="overview"
        hx-get="{% url 'core:home' %}{% if member %}?member={{ member.pk }}{% endif %}"
-       hx-trigger="transactionsChanged from:body" hx-disinherit="*">
+       hx-trigger="accountsChanged from:body" hx-disinherit="*">
     {% include "core/_overview.html" %}
   </div>
 
