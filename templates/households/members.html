@@ -186,7 +186,7 @@
         </div>
         <p class="field-help">
           {% blocktranslate with label=current_period.label %}Зараз: {{ label }}.{% endblocktranslate %}
-          {% if not current_period.is_calendar %}{% translate "Дохід, що прийшов за 1–3 дні до початку місяця (наприклад, зарплата перед вихідними), зарахується в новий місяць." %}{% endif %}
+          {% if not current_period.is_calendar %}{% translate "Зарплата, що прийшла за 1–3 дні до початку місяця, і відкладене після неї рахуються в новому місяці. Інші операції можна перенести вручну у формі операції." %}{% endif %}
         </p>
         {% if is_owner %}<div class="conn-actions"><button class="btn-cf" type="submit">{% translate "Зберегти" %}</button></div>{% else %}<p class="field-help">{% translate "Змінити може власник сім'ї." %}</p>{% endif %}
       </form>

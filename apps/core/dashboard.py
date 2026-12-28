@@ -37,11 +37,6 @@ def as_floats(values):
     return [None if value is None else float(value) for value in values]
 
 
-def incomes_of(transactions, period, until):
-    start, end = period.income_range()
-    return transactions.incomes().between(start, min(end, until))
-
-
 class Overview:
     def __init__(self, household, member=None, today=None):
         self.household = household
@@ -59,7 +54,7 @@ class Overview:
 
         self.this_month = transactions.between(self.month, self.today)
         self.spent = self.this_month.expenses().total_base()
-        self.earned = incomes_of(transactions, self.period, self.today).total_base()
+        self.earned = self.this_month.incomes().total_base()
         self.spent_by_day = by_day(self.this_month.expenses())
 
     @property
@@ -71,12 +66,6 @@ class Overview:
 
     def same_period_last_month(self):
         return self.transactions.between(self.previous.start, self.same_days_of(self.previous))
-
-    def earned_last_month(self):
-        start = self.period.income_range()[0]
-        previous_start, previous_end = self.previous.income_range()
-        until = min(previous_start + (self.today - start), previous_end)
-        return self.transactions.incomes().between(previous_start, until).total_base()
 
     @cached_property
     def saved(self):
@@ -140,7 +129,7 @@ class Overview:
             "capital": self.total_balance,
             "balance": self.total_balance,
             "earned": self.earned,
-            "earned_change": percent_change(self.earned, self.earned_last_month()),
+            "earned_change": percent_change(self.earned, before.incomes().total_base()),
             "spent": self.spent,
             "spent_change": percent_change(self.spent, before.expenses().total_base()),
             "savings": savings,
@@ -200,9 +189,9 @@ class Overview:
 
     def half_year(self):
         periods = [self.period.shift(offset) for offset in range(-5, 1)]
-        income_by_day = by_day(self.transactions.incomes().between(periods[0].income_range()[0], self.today))
+        income_by_day = by_day(self.transactions.incomes().between(periods[0].start, self.today))
         spent_by_day = by_day(self.transactions.between(periods[0].start, self.today).expenses())
-        earned = [sum_between(income_by_day, *period.income_range()) for period in periods]
+        earned = [sum_between(income_by_day, period.start, period.end) for period in periods]
         spent = [sum_between(spent_by_day, period.start, period.end) for period in periods]
         saved = [e - s for e, s in zip(earned, spent)]
         finished = saved[:-1]
@@ -283,11 +272,8 @@ class Overview:
         }
 
     def balance_by_day(self):
-        incomes = by_day(incomes_of(self.transactions, self.period, self.today))
+        incomes = by_day(self.this_month.incomes())
         net = {date: incomes.get(date, ZERO) - self.spent_by_day.get(date, ZERO) for date in {*incomes, *self.spent_by_day}}
-        if self.period.income_range()[0] < self.month:
-            early = sum((amount for date, amount in incomes.items() if date < self.month), ZERO)
-            net[self.month] = net.get(self.month, ZERO) + early
         return running_total(net, self.month, self.day)
 
 

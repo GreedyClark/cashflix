@@ -16,6 +16,7 @@
       <button class="tx-open" type="button">{{ tx.title }}</button>
       {% if tx.source == "shortcut" %}<span class="tag-cf">Apple Pay</span>{% elif tx.source == "monobank" %}<span class="tag-cf">Monobank</span>{% elif tx.source == "recurring" %}<span class="tag-cf">{% translate "регулярний" %}</span>{% endif %}
       {% if tx.is_refund %}<span class="tag-cf">{% translate "повернення" %}</span>{% endif %}
+      {% if tx.budget_date and tx.budget_date != tx.date %}<span class="tag-cf">{% translate "новий місяць" %}</span>{% endif %}
       {% if tx.needs_review %}<span class="tag-cf warn">{% translate "перевірити" %}</span>{% endif %}
       {% if tx.duplicate_of_id %}<span class="tag-cf crit">{% translate "можливий дубль" %}</span>{% endif %}
     </div>

@@ -35,8 +35,8 @@ def group_for(payment, today, week_end, end_of_month):
 def average_income(household, period):
     totals = []
     for offset in range(1, 4):
-        start, end = period.shift(-offset).income_range()
-        total = household.transactions.incomes().between(start, end).total_base()
+        past = period.shift(-offset)
+        total = household.transactions.incomes().between(past.start, past.end).total_base()
         if total:
             totals.append(total)
     return sum(totals, ZERO) / len(totals) if totals else ZERO

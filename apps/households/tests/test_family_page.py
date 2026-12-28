@@ -47,3 +47,15 @@ def test_future_operations_are_not_in_this_month(home, mono, yura):
 
     assert summary["total"] == Decimal("150")
     assert summary["memberships"][0].operations == 1
+
+
+def test_page_view_does_not_rewrite_session(auth_client):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    auth_client.get(reverse("core:home"))
+
+    with CaptureQueriesContext(connection) as queries:
+        auth_client.get(reverse("core:home"))
+
+    assert not [query for query in queries if "UPDATE" in query["sql"]]

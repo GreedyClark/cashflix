@@ -7,8 +7,6 @@ from django.utils.translation import gettext as _
 from apps.core.params import parse_month
 from apps.recurring.dates import add_months
 
-EARLY_INCOME_DAYS = 3
-
 
 @dataclass(frozen=True)
 class Period:
@@ -65,12 +63,6 @@ class Period:
 
     def dates(self):
         return [self.start + datetime.timedelta(days=offset) for offset in range(self.days)]
-
-    def income_range(self):
-        if self.is_calendar:
-            return self.start, self.end
-        shift = datetime.timedelta(days=EARLY_INCOME_DAYS)
-        return self.start - shift, self.end - shift
 
     @property
     def label(self):

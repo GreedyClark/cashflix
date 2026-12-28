@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from django.db.models import Q, Sum
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -8,7 +8,9 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from apps.budgets.months import settle_all
 from apps.core.htmx import toast_response
+from apps.core.params import parse_id
 from apps.goals.services import moved_to_savings
 
 from .accounts import load_accounts, month_flows, rate_changes
@@ -17,6 +19,7 @@ from .export import build_workbook, file_name
 from .forms import AccountForm, TransactionFilterForm, TransactionForm, ValuationForm
 from .models import Account
 from .rates import RateNotFound
+from .totals import by_day
 from .services import absorb_halves, looks_like_transfer, restore, snapshot
 
 UNDO_KEY = "undo_transaction"
@@ -54,15 +57,15 @@ def transaction_list(request):
     month_transactions = form.filter(base, by_day=False)
     transactions = form.filter(base)
 
-    spent_by_day = dict(
-        month_transactions.expenses().order_by().values("date").annotate(total=Sum("amount_base")).values_list("date", "total")
-    )
+    spent_by_day = by_day(month_transactions.expenses())
 
     days = []
     for tx in transactions:
         if not days or days[-1]["date"] != tx.date:
-            days.append({"date": tx.date, "spent": spent_by_day.get(tx.date), "items": []})
+            days.append({"date": tx.date, "spent": Decimal("0"), "items": []})
         days[-1]["items"].append(tx)
+        if tx.type == tx.Type.EXPENSE:
+            days[-1]["spent"] += tx.amount_base
 
     spent = transactions.expenses().total_base()
     earned = transactions.incomes().total_base()
@@ -148,6 +151,14 @@ def transaction_create(request):
     return transaction_form(request, initial=initial)
 
 
+def transaction_month(request):
+    pk = parse_id(request.GET.get("transaction"))
+    transaction = request.household.transactions.filter(pk=pk).first() if pk else None
+    form = TransactionForm(request.GET, instance=transaction, household=request.household, membership=request.membership)
+    form.is_valid()
+    return render(request, "money/_month_choice.html", {"month": form.month_choice()})
+
+
 def transaction_edit(request, pk):
     transaction = get_object_or_404(request.household.transactions.select_related("created_by"), pk=pk)
     return transaction_form(request, transaction)
@@ -227,6 +238,8 @@ def account_form(request, account=None):
     form = AccountForm(request.POST or None, instance=account, household=request.household)
     if request.method == "POST" and form.is_valid():
         form.save()
+        if "kind" in form.changed_data:
+            settle_all(request.household)
         message = _("Рахунок додано") if account is None else _("Зміни збережено")
         return toast_response(request, message, events=ACCOUNTS_CHANGED)
     return render(request, "money/_account_form.html", {"form": form, "account": account})

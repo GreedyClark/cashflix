@@ -16,8 +16,8 @@ class LimitQuerySet(models.QuerySet):
         expenses = Transaction.objects.filter(
             category=OuterRef("category"),
             type=Transaction.Type.EXPENSE,
-            date__gte=start,
-            date__lte=end,
+            budget_date__gte=start,
+            budget_date__lte=end,
         )
         personal = expenses.filter(member=OuterRef("member"))
 

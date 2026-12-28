@@ -124,7 +124,7 @@ def fixed_investment(account, invested, payouts, rows, today):
 
 def month_flows(household, start, end):
     received, spent = defaultdict(Decimal), defaultdict(Decimal)
-    period = household.transactions.between(start, end).order_by()
+    period = household.transactions.filter(date__range=(start, end)).order_by()
     for row in period.values("account", "type").annotate(total=Sum("amount")):
         target = received if row["type"] == Transaction.Type.INCOME else spent
         target[row["account"]] += row["total"]

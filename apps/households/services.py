@@ -81,7 +81,7 @@ def month_spending(household, today=None):
     today = today or timezone.localdate()
     period = household.period(today)
     month_start = period.start
-    in_month = Q(transactions__type=Transaction.Type.EXPENSE, transactions__date__range=(period.start, period.end))
+    in_month = Q(transactions__type=Transaction.Type.EXPENSE, transactions__budget_date__range=(period.start, period.end))
 
     memberships = list(
         household.memberships.select_related("user").annotate(

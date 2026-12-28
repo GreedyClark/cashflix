@@ -71,8 +71,8 @@ def test_day_filter_picks_date_inside_period(yura_client, twentieth):
     first = yura_client.get(URL, {**OCTOBER, "day": 20})
     late = yura_client.get(URL, {**OCTOBER, "day": 18})
 
-    assert (first.context["selected_day"], titles(first)) == (day(10, 20), ["Перший день"])
-    assert (late.context["selected_day"], titles(late)) == (day(11, 18), ["Зарплата в кінці"])
+    assert (first.context["selected_day"], titles(first)) == (day(10, 20), ["Перший день", "Рання зарплата"])
+    assert (late.context["selected_day"], titles(late)) == (day(11, 18), [])
 
 
 @pytest.mark.parametrize("start_day", [1, 5, 20, 28])

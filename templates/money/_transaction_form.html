@@ -109,6 +109,11 @@
       {% for error in form.date.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </fieldset>
 
+    <div hx-get="{% url 'money:transaction_month' %}{% if transaction %}?transaction={{ transaction.pk }}{% endif %}"
+         hx-trigger="change from:closest form" hx-include="closest form" hx-target="this">
+      {% include "money/_month_choice.html" with month=form.month_choice %}
+    </div>
+
     <fieldset class="field-cf" data-show="expense income">
       <legend class="f-label"><span class="only-expense">{% translate "Хто платив" %}</span><span class="only-income">{% translate "Хто отримав" %}</span></legend>
       <div class="pill-row">

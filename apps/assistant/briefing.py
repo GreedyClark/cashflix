@@ -25,8 +25,7 @@ def months_block(household, today, currency):
     for offset in range(-(MONTHS - 1), 1):
         period = current.shift(offset)
         until = min(period.end, today)
-        income_start, income_end = period.income_range()
-        earned = household.transactions.incomes().between(income_start, min(income_end, today)).total_base()
+        earned = household.transactions.incomes().between(period.start, until).total_base()
         spent = household.transactions.expenses().between(period.start, until).total_base()
         suffix = f" (поточний, день {period.day_number(today)} з {period.days})" if offset == 0 else ""
         lines.append(line(f"{period.label}{suffix}", f"дохід {money(earned, currency)}, витрати {money(spent, currency)}"))

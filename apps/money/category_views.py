@@ -3,6 +3,7 @@ from django.shortcuts import get_object_or_404, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from apps.budgets.months import settle_all
 from apps.core.htmx import toast_response
 
 from .category_forms import CategoryForm, MergeForm
@@ -18,7 +19,7 @@ def category_stats(household, period):
         Transaction.objects.filter(household=household, category__isnull=False)
         .order_by()
         .values("category")
-        .annotate(count=Count("id"), month=Sum("amount_base", filter=Q(date__range=(period.start, period.end))))
+        .annotate(count=Count("id"), month=Sum("amount_base", filter=Q(budget_date__range=(period.start, period.end))))
     )
     return {row["category"]: row for row in rows}
 
@@ -55,6 +56,7 @@ def category_form(request, category=None):
     form = CategoryForm(request.POST or None, instance=category, household=request.household, kind=kind)
     if request.method == "POST" and form.is_valid():
         form.save()
+        settle_all(request.household)
         message = _("Категорію додано") if category is None else _("Зміни збережено")
         return toast_response(request, message, events=CHANGED)
     icons = choices(form["name"].value(), "", form["icon"].value())

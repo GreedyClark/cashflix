@@ -8,6 +8,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from apps.budgets.income import counted_categories
+from apps.budgets.months import settle_all
 from apps.core.params import parse_id
 from apps.money.models import Category
 
@@ -160,6 +161,7 @@ def month_start(request):
     else:
         request.household.month_start_day = day
         request.household.save(update_fields=["month_start_day"])
+        settle_all(request.household)
         messages.success(request, _("Бюджетний місяць тепер: %(label)s.") % {"label": request.household.period().label})
     return redirect(reverse("households:members") + "#budget-month")
 
@@ -169,5 +171,6 @@ def income_categories(request):
     chosen = [pk for pk in map(parse_id, request.POST.getlist("category")) if pk]
     allowed = request.household.categories.filter(kind=Category.Kind.INCOME, pk__in=chosen)
     request.membership.income_categories.set(allowed)
+    settle_all(request.household)
     messages.success(request, _("Збережено, що рахувати вашим доходом."))
     return redirect(reverse("households:members") + "#income-categories")

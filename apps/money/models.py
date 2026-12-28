@@ -3,6 +3,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db import transaction as db_transaction
 from django.db.models import DecimalField, F, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -193,7 +194,7 @@ class TransactionQuerySet(models.QuerySet):
         return self.filter(type=Transaction.Type.INCOME)
 
     def between(self, start, end):
-        return self.filter(date__gte=start, date__lte=end)
+        return self.filter(budget_date__gte=start, budget_date__lte=end)
 
     def total_base(self):
         return self.aggregate(total=Coalesce(Sum("amount_base"), Decimal("0")))["total"]
@@ -211,6 +212,10 @@ class Transaction(models.Model):
         RECURRING = "recurring", _("регулярний платіж")
         IMPORT = "import", _("імпорт")
         MONOBANK = "monobank", _("Monobank")
+
+    class MonthChoice(models.TextChoices):
+        THIS = "this", _("За датою")
+        NEXT = "next", _("У наступному")
 
     household = models.ForeignKey(
         Household, on_delete=models.CASCADE, related_name="transactions", verbose_name=_("сім'я")
@@ -262,6 +267,8 @@ class Transaction(models.Model):
         help_text=_("Порожньо — спільне"),
     )
 
+    month_choice = models.CharField(_("бюджетний місяць"), max_length=4, choices=MonthChoice.choices, blank=True, default="", db_default="")
+    budget_date = models.DateField(_("рахувати за"), null=True, editable=False)
     source = models.CharField(_("джерело"), max_length=10, choices=Source.choices, default=Source.MANUAL)
     external_id = models.CharField(_("зовнішній id"), max_length=64, blank=True)
     occurred_at = models.DateTimeField(_("час операції"), null=True, blank=True)
@@ -292,6 +299,7 @@ class Transaction(models.Model):
         ordering = ["-date", "-created_at"]
         indexes = [
             models.Index(fields=["household", "date"]),
+            models.Index(fields=["household", "budget_date"]),
             models.Index(fields=["household", "type", "date"]),
         ]
         constraints = [
@@ -353,8 +361,21 @@ class Transaction(models.Model):
         instance = super().from_db(db, field_names, values)
         loaded = dict(zip(field_names, values))
         instance.stored = tuple(loaded.get(name) for name in ("amount", "rate", "amount_base"))
+        instance.stored_date = loaded.get("date")
         return instance
 
+    def settle_month(self, *dates):
+        from apps.budgets.months import settle
+
+        for date in {date for date in dates if date}:
+            settle(self.household, date)
+
+    def delete(self, *args, **kwargs):
+        result = super().delete(*args, **kwargs)
+        self.settle_month(self.date)
+        return result
+
+    @db_transaction.atomic
     def save(self, *args, **kwargs):
         currency_changed = self.currency != self.account.currency
         self.currency = self.account.currency
@@ -374,7 +395,13 @@ class Transaction(models.Model):
                 to_rate = convert_rate(self.to_account.currency, self.household.base_currency, self.date)
                 self.to_amount = (self.amount_base / to_rate).quantize(CENT, rounding=ROUND_HALF_UP)
 
+        if self.budget_date is None or self.date != getattr(self, "stored_date", None):
+            self.budget_date = self.date
         super().save(*args, **kwargs)
+        self.settle_month(self.date, getattr(self, "stored_date", None))
+        self.budget_date = type(self).objects.values_list("budget_date", flat=True).get(pk=self.pk)
+        self.stored_date = self.date
+
 
 class MerchantRule(models.Model):
     household = models.ForeignKey(

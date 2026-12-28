@@ -149,7 +149,7 @@ def test_foreign_category_is_hidden(yura_client, user):
 def test_future_operations_do_not_count_this_month(yura_client, home, mono, cafe):
     today = timezone.localdate()
     spend(home, mono, cafe, "100")
-    Transaction.objects.update(date=today)
+    Transaction.objects.update(date=today, budget_date=today)
     future = spend(home, mono, cafe, "900")
     future.date = home.period(today).end + datetime.timedelta(days=1)
     future.save()

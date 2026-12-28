@@ -1,3 +1,4 @@
+import datetime
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -5,6 +6,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from apps.money.models import Category, Transaction
 from apps.recurring.models import RecurringPayment
 from apps.recurring.services import in_base, occurrences
+
+from .months import EARLY_SALARY_DAYS
 
 ZERO = Decimal("0")
 DEFAULT_CATEGORY = "Зарплата"
@@ -57,9 +60,11 @@ class MonthIncome:
         self.household = household
         self.period = period
         self.today = today
-        self.start, self.end = period.income_range()
+        # an expected salary moves to the next month by the same rule as a received one
+        early = datetime.timedelta(days=0 if period.is_calendar else EARLY_SALARY_DAYS)
+        self.start, self.end = period.start - early, period.end - early
         incomes = list(household.categories.filter(kind=Category.Kind.INCOME))
-        self.received = list(household.transactions.incomes().between(self.start, self.end).order_by("date"))
+        self.received = list(household.transactions.incomes().between(period.start, period.end).order_by("date"))
         self.payments = list(
             RecurringPayment.objects.filter(household=household, type=Transaction.Type.INCOME, is_active=True)
             .select_related("account", "household")

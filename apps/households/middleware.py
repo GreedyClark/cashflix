@@ -22,7 +22,8 @@ class CurrentHouseholdMiddleware:
                 prefetch_related_objects([membership.household], self.active_members())
                 request.membership = membership
                 request.household = membership.household
-                request.session[SESSION_KEY] = membership.household_id
+                if request.session.get(SESSION_KEY) != membership.household_id:
+                    request.session[SESSION_KEY] = membership.household_id
             elif not request.path.startswith(EXEMPT_PREFIXES):
                 return redirect(reverse("households:onboarding"))
 

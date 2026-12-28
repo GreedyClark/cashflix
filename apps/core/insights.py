@@ -103,7 +103,7 @@ class Insights:
         start = self.today - timedelta(days=90)
         rows = (
             self.overview.transactions.expenses()
-            .between(start, self.today)
+            .filter(date__range=(start, self.today))
             .annotate(weekday=ExtractIsoWeekDay("date"))
             .order_by()
             .values("weekday")

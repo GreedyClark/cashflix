@@ -41,7 +41,6 @@ def test_period_from_twentieth():
 def test_calendar_period_keeps_old_behaviour():
     period = Period.containing(datetime.date(2026, 2, 10))
     assert (period.start, period.end, period.label) == (datetime.date(2026, 2, 1), datetime.date(2026, 2, 28), "Лютий 2026")
-    assert period.income_range() == (period.start, period.end)
 
 
 def test_period_crossing_new_year_shows_year():

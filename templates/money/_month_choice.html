@@ -1,0 +1,12 @@
+{% load i18n %}
+{% if month %}
+  <fieldset class="field-cf">
+    <legend class="f-label">{% translate "Рахувати в місяці" %}</legend>
+    <input type="hidden" name="month_auto" value="{{ month.auto }}">
+    <div class="pill-row">
+      <label class="pill-cf"><input type="radio" name="month_choice" value="this"{% if month.picked == "this" %} checked{% endif %}>{% blocktranslate with date=month.end|date:"j E" %}до {{ date }}{% endblocktranslate %}</label>
+      <label class="pill-cf"><input type="radio" name="month_choice" value="next"{% if month.picked == "next" %} checked{% endif %}>{% blocktranslate with date=month.start|date:"j E" %}з {{ date }}{% endblocktranslate %}</label>
+    </div>
+    {% if month.auto == "next" %}<p class="field-help">{% translate "Зарплату перед початком місяця й відкладене після неї рахуємо в новому." %}</p>{% endif %}
+  </fieldset>
+{% endif %}

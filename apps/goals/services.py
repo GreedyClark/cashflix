@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django.db import transaction as db_transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 
 from apps.money.accounts import load_accounts
 from apps.money.models import Account, Transaction
@@ -119,7 +119,7 @@ def remove_contribution(contribution):
 
 
 def moved_to_savings(household, start, end, member=None):
-    transfers = household.transactions.filter(type=Transaction.Type.TRANSFER, date__gte=start, date__lte=end)
+    transfers = household.transactions.filter(type=Transaction.Type.TRANSFER).between(start, end)
     if member:
         transfers = transfers.filter(member=member)
     saved = transfers.filter(account__kind__in=LIVE).exclude(to_account__kind__in=LIVE).total_base()
@@ -131,8 +131,7 @@ def typical_month(household, period):
     months = []
     for offset in range(1, TYPICAL_MONTHS + 1):
         past = period.shift(-offset)
-        income_start, income_end = past.income_range()
-        earned = household.transactions.incomes().between(income_start, income_end).total_base()
+        earned = household.transactions.incomes().between(past.start, past.end).total_base()
         spent = household.transactions.expenses().between(past.start, past.end).total_base()
         if earned or spent:
             months.append((earned, spent))
@@ -152,8 +151,9 @@ def convert_or_zero(amount, source, target, on_date):
 
 def goal_saved_in(household, period, today):
     total = ZERO
+    days = (period.start, period.end)
     contributions = GoalContribution.objects.filter(
-        goal__household=household, date__gte=period.start, date__lte=period.end
+        Q(transaction__isnull=True, date__range=days) | Q(transaction__budget_date__range=days), goal__household=household
     ).select_related("goal__account", "goal__household")
     for contribution in contributions:
         total += convert_or_zero(contribution.amount, contribution.in_currency, household.base_currency, today)

@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.db import transaction
 
+from apps.budgets.months import settle_all
 from apps.households.models import Membership
 
 from .models import Category, MerchantRule, Transaction
@@ -42,7 +43,7 @@ def create_default_categories(household):
 SNAPSHOT_FIELDS = [
     "type", "date", "title", "note", "account_id", "amount", "currency", "rate", "amount_base",
     "to_account_id", "to_amount", "category_id", "member_id", "source", "created_by_id", "created_at",
-    "external_id", "needs_review", "occurred_at",
+    "external_id", "needs_review", "occurred_at", "month_choice",
 ]
 
 
@@ -119,6 +120,7 @@ def merge_categories(source, target):
     MerchantRule.objects.filter(category=source).update(category=target)
     for membership in Membership.objects.filter(income_categories=source):
         membership.income_categories.add(target)
+    household = source.household
     for limit in source.limits.all():
         if target.limits.filter(member=limit.member).exists():
             limit.delete()
@@ -126,6 +128,7 @@ def merge_categories(source, target):
             limit.category = target
             limit.save(update_fields=["category"])
     source.delete()
+    settle_all(household)
     return moved
 
 

@@ -7,10 +7,12 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.budgets.months import can_choose, moves_by_itself, next_month_start
 from apps.budgets.periods import Period
 
 from .models import Account, AccountValuation, Category, Transaction
 
+MonthChoice = Transaction.MonthChoice
 SAVING_TITLE = re.compile(r"купівл\w*\s+(валют|долар|євро|злот|usd|eur)|обмін\w*\s+валют|заощадж|накопич|відклад", re.IGNORECASE)
 MAX_AMOUNT = Decimal("999999999.99")
 SAVING_CATEGORY = re.compile(r"заощадж|накопич|відклад", re.IGNORECASE)
@@ -88,11 +90,9 @@ class TransactionFilterForm(forms.Form):
         data = self.cleaned_data
         day = self.selected_day() if by_day else None
         if day:
-            queryset = queryset.filter(date=day)
+            queryset = queryset.filter(budget_date=day)
         elif not data.get("review"):
-            income = Q(type=Transaction.Type.INCOME)
-            in_period = Q(date__range=(self.period.start, self.period.end))
-            queryset = queryset.filter(~income & in_period | income & Q(date__range=self.period.income_range()))
+            queryset = queryset.between(self.period.start, self.period.end)
 
         if data.get("q"):
             queryset = queryset.filter(self.search_query(data["q"]))
@@ -268,7 +268,26 @@ class TransactionForm(forms.ModelForm):
             self.instance.to_account = None
         return cleaned
 
+    def month_choice(self):
+        tx = self.instance
+        start_day = tx.household.month_start_day
+        if self.is_bound and "date" in self.errors or not can_choose(tx.date, start_day):
+            return None
+        auto = MonthChoice.NEXT if self.moves_by_itself() else MonthChoice.THIS
+        picked = self.data.get("month_choice") if self.is_bound else tx.month_choice
+        if picked not in MonthChoice.values or picked == self.data.get("month_auto"):
+            picked = auto
+        start = next_month_start(tx.date, start_day)
+        return {"auto": auto, "picked": picked, "start": start, "end": start - datetime.timedelta(days=1)}
+
+    def moves_by_itself(self):
+        transfer_without_account = self.instance.is_transfer and not (self.instance.account_id and self.instance.to_account_id)
+        return not transfer_without_account and moves_by_itself(self.instance.household, self.instance)
+
     def save(self, commit=True):
+        if "month_choice" in self.data:
+            month = self.month_choice()
+            self.instance.month_choice = month["picked"] if month and month["picked"] != month["auto"] else ""
         if (self.instance.date, self.instance.account_id) != (self.saved_date, self.saved_account):
             self.instance.rate = None
         refund = self.cleaned_data.get("is_refund") and self.instance.type == Transaction.Type.EXPENSE

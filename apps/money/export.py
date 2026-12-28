@@ -119,12 +119,12 @@ def months_sheet(book, household, today, count=12):
     sheet.append([_("Місяць"), _("Дохід"), _("Витрати"), _("Заощаджено"), _("Норма заощаджень")])
     current = household.period(today)
     periods = [current.shift(-offset) for offset in reversed(range(count))]
-    days = household.transactions.between(periods[0].income_range()[0], today)
+    days = household.transactions.between(periods[0].start, today)
     earned, spent = by_day(days.incomes()), by_day(days.expenses())
     for row, period in enumerate(periods, start=2):
         sheet.append([
             period.label,
-            sum_between(earned, *period.income_range()),
+            sum_between(earned, period.start, period.end),
             sum_between(spent, period.start, period.end),
             f"=B{row}-C{row}",
             f"=IF(B{row}=0,0,D{row}/B{row})",
