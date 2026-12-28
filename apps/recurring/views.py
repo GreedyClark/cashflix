@@ -13,7 +13,7 @@ from apps.money.models import Transaction
 from apps.money.rates import RateNotFound
 
 from .forms import PayForm, PaymentForm
-from .services import in_base, monthly_amount, occurrences, pay_now
+from .services import first_date_from, in_base, monthly_amount, pay_now, unpaid_until
 
 CHANGED = ("paymentsChanged", "closeModal")
 PAID = ("paymentsChanged", "transactionsChanged", "accountsChanged", "closeModal")
@@ -59,7 +59,7 @@ def payment_list(request):
         if not payment.is_active or payment.type != Transaction.Type.EXPENSE:
             continue
         monthly += monthly_amount(payment, today) or ZERO
-        upcoming = occurrences(payment, today, end_of_month)
+        upcoming = unpaid_until(payment, end_of_month)
         left_this_month += (in_base(payment, payment.amount, today) or ZERO) * len(upcoming)
 
     income = average_income(household, period)
@@ -127,8 +127,8 @@ def payment_pay(request, pk):
 def payment_toggle(request, pk):
     payment = get_object_or_404(request.household.recurring_payments, pk=pk)
     payment.is_active = not payment.is_active
-    if payment.is_active and payment.next_date < timezone.localdate():
-        payment.next_date = timezone.localdate()
+    if payment.is_active:
+        payment.next_date = first_date_from(payment, timezone.localdate(), start=payment.next_date)
     payment.save(update_fields=["is_active", "next_date"])
     message = _("Платіж відновлено") if payment.is_active else _("Платіж на паузі")
     return toast_response(request, message, events=CHANGED)

@@ -79,8 +79,12 @@ def occurrences(payment, start, end):
     return dates
 
 
-def first_date_from(payment, today):
-    date = payment.start_date
+def unpaid_until(payment, end):
+    return occurrences(payment, payment.next_date, end)
+
+
+def first_date_from(payment, today, start=None):
+    date = start or payment.start_date
     while date < today:
         date = payment.following_date(date)
     return date

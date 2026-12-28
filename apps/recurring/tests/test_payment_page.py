@@ -162,3 +162,23 @@ def test_left_this_month_follows_budget_month(yura_client, home, mono, home_subs
     response = yura_client.get(reverse("recurring:payments"))
 
     assert response.context["left_this_month"] == Decimal("12000")
+
+
+def test_resumed_payment_keeps_its_schedule(yura_client, home, mono, home_subs):
+    today = timezone.localdate()
+    start = (today - datetime.timedelta(days=70)).replace(day=5)
+    item = payment(home, mono, home_subs, start_date=start, is_active=False)
+
+    yura_client.post(reverse("recurring:payment_toggle", args=[item.pk]))
+
+    item.refresh_from_db()
+    assert item.is_active
+    assert item.next_date.day == 5 and today <= item.next_date <= today + datetime.timedelta(days=31)
+
+
+def test_overdue_payment_counts_as_left_this_month(yura_client, home, mono, home_subs):
+    payment(home, mono, home_subs, amount=Decimal("5000"), period="yearly", mode="remind", start_date=timezone.localdate() - datetime.timedelta(days=3))
+
+    response = yura_client.get(reverse("recurring:payments"))
+
+    assert response.context["left_this_month"] == Decimal("5000")

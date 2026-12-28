@@ -11,7 +11,7 @@ from apps.budgets.summary import limit_item
 from apps.goals.services import LIVE, goal_items, moved_to_savings
 from apps.money.accounts import load_accounts
 from apps.money.models import Transaction
-from apps.recurring.services import in_base, occurrences
+from apps.recurring.services import in_base, unpaid_until
 
 ZERO = Decimal("0")
 ONE_OFF = 3
@@ -97,7 +97,7 @@ class Overview:
             payments = payments.filter(member=self.member)
         total = ZERO
         for payment in payments.select_related("account", "household"):
-            dates = occurrences(payment, self.today, self.period.end)
+            dates = unpaid_until(payment, self.period.end)
             if dates:
                 total += (in_base(payment, payment.amount, self.today) or ZERO) * len(dates)
         return total

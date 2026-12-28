@@ -133,3 +133,17 @@ def test_personal_view_skips_shared_payments_and_accounts(home, mono, food, yura
     assert overview.recurring_left == Decimal("900")
     assert [p.title for p in overview.upcoming(days=30)] == ["Спортзал"]
     assert overview.kpis()["live"] == Decimal("0")
+
+
+@pytest.mark.parametrize("mode", ["auto", "remind"])
+def test_overdue_payment_stays_in_forecast(home, mono, food, salary, mode):
+    add(home, mono, "20000", datetime.date(2026, 10, 1), type="income", category=salary)
+    RecurringPayment.objects.create(
+        household=home, title="Оренда", amount=Decimal("5000"), account=mono, category=food,
+        start_date=TODAY - datetime.timedelta(days=3), mode=mode,
+    )
+
+    overview = Overview(home, today=TODAY)
+
+    assert overview.recurring_left == Decimal("5000")
+    assert overview.spending()["room"] == Decimal("15000")
