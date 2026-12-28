@@ -15,24 +15,39 @@ def run_due_payments(today=None):
     today = today or timezone.localdate()
     created = []
 
-    due = RecurringPayment.objects.filter(
-        is_active=True, mode=RecurringPayment.Mode.AUTO, next_date__lte=today
-    ).select_related(
-        "household", "account", "category"
-    )
-    for payment in due:
+    due = RecurringPayment.objects.filter(is_active=True, mode=RecurringPayment.Mode.AUTO, next_date__lte=today)
+    for pk in list(due.values_list("pk", flat=True)):
         try:
-            with transaction.atomic():
-                while payment.next_date <= today:
-                    tx = payment.make_transaction(payment.next_date)
-                    tx.save()
-                    created.append(tx)
-                    payment.next_date = payment.following_date(payment.next_date)
-                payment.save(update_fields=["next_date"])
+            created += run_payment(pk, today)
         except RateNotFound:
-            logger.warning("Skipped recurring payment %s: no exchange rate yet", payment.pk)
+            logger.warning("Skipped recurring payment %s: no exchange rate yet", pk)
 
     return created
+
+
+def lock(pk):
+    return (
+        RecurringPayment.objects.select_for_update(of=("self",))
+        .select_related("household", "account", "category", "member")
+        .filter(pk=pk, is_active=True)
+        .first()
+    )
+
+
+@transaction.atomic
+def run_payment(pk, today):
+    payment = lock(pk)
+    created = []
+    if payment is None or payment.is_manual or payment.next_date > today:
+        return created
+    while payment.next_date <= today:
+        tx = payment.make_transaction(payment.next_date)
+        tx.save()
+        created.append(tx)
+        payment.next_date = payment.following_date(payment.next_date)
+    payment.save(update_fields=["next_date"])
+    return created
+
 
 PER_MONTH = {
     RecurringPayment.Period.WEEKLY: Decimal("52") / 12,
@@ -72,7 +87,10 @@ def first_date_from(payment, today):
 
 
 @transaction.atomic
-def pay_now(payment, amount, date):
+def pay_now(payment, amount, date, due=None):
+    payment = lock(payment.pk)
+    if payment is None or (due and payment.next_date != due):
+        return None
     tx = payment.make_transaction(date, account_amount=amount)
     tx.save()
     payment.next_date = payment.following_date(payment.next_date)

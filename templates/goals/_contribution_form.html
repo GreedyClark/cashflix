@@ -1,5 +1,5 @@
 {% load i18n money %}
-<form class="tx-form contribution-form" novalidate hx-post="{% if contribution %}{% url 'goals:contribution_edit' contribution.pk %}{% else %}{% url 'goals:contribution_create' goal.pk %}{% endif %}" hx-target="#tx-dialog-body">
+<form class="tx-form contribution-form" novalidate hx-post="{% if contribution %}{% url 'goals:contribution_edit' contribution.pk %}{% else %}{% url 'goals:contribution_create' goal.pk %}{% endif %}" hx-target="#tx-dialog-body" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
   {% csrf_token %}
   <div class="sheet-head">
     <h2>{% if contribution %}{% translate "Змінити внесок" %}{% else %}{{ goal.name }}{% endif %}</h2>

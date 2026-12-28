@@ -39,6 +39,8 @@ def handle_button(query):
     except RateNotFound:
         telegram.answer(query["id"], "Немає курсу валюти, запишіть оплату на сайті")
         return
-    pay_now(payment, amount, today)
+    if pay_now(payment, amount, today, due=payment.next_date) is None:
+        telegram.answer(query["id"], "Цей платіж уже записано")
+        return
     telegram.answer(query["id"], "Записано")
     telegram.send(sender, f"✅ {payment.title}: записано {money(amount, payment.account.currency)}")

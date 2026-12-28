@@ -1,7 +1,7 @@
 {% load i18n %}
 <form class="tx-form category-form" novalidate
       hx-post="{% if category %}{% url 'money:category_edit' category.pk %}{% else %}{% url 'money:category_create' %}{% endif %}"
-      hx-target="#tx-dialog-body">
+      hx-target="#tx-dialog-body" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
   {% csrf_token %}
   <div class="sheet-head">
     <h2>{% if category %}{% translate "Категорія" %}{% else %}{% translate "Нова категорія" %}{% endif %}</h2>

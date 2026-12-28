@@ -108,6 +108,7 @@ class PaymentForm(forms.ModelForm):
 class PayForm(forms.Form):
     amount = AmountField(label=_("Сума"), min_value=Decimal("0.01"))
     date = forms.DateField(label=_("Дата"), widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    due = forms.DateField(required=False, widget=forms.HiddenInput)
 
     def __init__(self, *args, payment, **kwargs):
         super().__init__(*args, **kwargs)
@@ -118,3 +119,4 @@ class PayForm(forms.Form):
             amount = payment.amount
         self.initial.setdefault("amount", format_amount(amount))
         self.initial.setdefault("date", timezone.localdate())
+        self.initial.setdefault("due", payment.next_date.isoformat())

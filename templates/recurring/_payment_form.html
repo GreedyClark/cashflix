@@ -1,7 +1,7 @@
 {% load i18n %}
 <form class="tx-form" novalidate
       hx-post="{% if payment %}{% url 'recurring:payment_edit' payment.pk %}{% else %}{% url 'recurring:payment_create' %}{% endif %}"
-      hx-target="#tx-dialog-body">
+      hx-target="#tx-dialog-body" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
   {% csrf_token %}
   <div class="sheet-head">
     <h2>{% if payment %}{% translate "Регулярний платіж" %}{% else %}{% translate "Новий регулярний платіж" %}{% endif %}</h2>

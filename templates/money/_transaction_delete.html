@@ -1,5 +1,5 @@
 {% load i18n money %}
-<form class="confirm-cf" hx-post="{% url 'money:transaction_delete' transaction.pk %}" hx-target="#tx-dialog-body">
+<form class="confirm-cf" hx-post="{% url 'money:transaction_delete' transaction.pk %}" hx-target="#tx-dialog-body" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
   {% csrf_token %}
   <h2 class="dialog-title">{% translate "Видалити операцію?" %}</h2>
   <p class="dialog-text">

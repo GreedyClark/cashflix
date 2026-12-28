@@ -1,7 +1,7 @@
 {% load i18n %}
 <form class="tx-form goal-form" novalidate
       hx-post="{% if goal %}{% url 'goals:goal_edit' goal.pk %}{% else %}{% url 'goals:goal_create' %}{% endif %}"
-      hx-target="#tx-dialog-body">
+      hx-target="#tx-dialog-body" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
   {% csrf_token %}
   <div class="sheet-head">
     <h2>{% if goal %}{% translate "Ціль" %}{% else %}{% translate "Нова ціль" %}{% endif %}</h2>

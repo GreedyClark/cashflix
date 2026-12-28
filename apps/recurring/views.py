@@ -111,7 +111,9 @@ def payment_pay(request, pk):
     payment = get_object_or_404(request.household.recurring_payments, pk=pk, is_active=True)
     form = PayForm(request.POST or None, payment=payment)
     if request.method == "POST" and form.is_valid():
-        pay_now(payment, form.cleaned_data["amount"], form.cleaned_data["date"])
+        data = form.cleaned_data
+        if pay_now(payment, data["amount"], data["date"], due=data["due"]) is None:
+            return toast_response(request, _("Цей платіж уже записано"), events=PAID)
         return toast_response(request, _("Операцію додано, наступний платіж перенесено"), events=PAID)
     return render(request, "recurring/_payment_pay.html", {"form": form, "payment": payment})
 

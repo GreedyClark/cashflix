@@ -1,5 +1,5 @@
 {% load i18n money %}
-<form class="tx-form" novalidate hx-post="{% url 'money:valuation_create' account.pk %}" hx-target="#tx-dialog-body">
+<form class="tx-form" novalidate hx-post="{% url 'money:valuation_create' account.pk %}" hx-target="#tx-dialog-body" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
   {% csrf_token %}
   <div class="sheet-head">
     <h2>{% blocktranslate with name=account.name %}Вартість «{{ name }}»{% endblocktranslate %}</h2>
