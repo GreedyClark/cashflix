@@ -3,6 +3,7 @@ from decimal import Decimal
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.params import parse_id
 from apps.money.category_forms import CategoryForm
 from apps.money.forms import AmountField, format_amount
 from apps.money.models import Category
@@ -75,7 +76,7 @@ class LimitForm(forms.ModelForm):
             if not self.category_form.is_valid():
                 self.add_error("category", _("Перевірте поля нової категорії."))
         else:
-            self.category = self.categories.filter(pk=cleaned.get("category") or None).first()
+            self.category = self.categories.filter(pk=parse_id(cleaned.get("category"))).first()
             if self.category is None:
                 self.add_error("category", _("Оберіть категорію."))
         if self.category:

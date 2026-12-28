@@ -5,6 +5,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.integrations.api import MAX_WRONG_TOKENS
 from apps.integrations.models import ShortcutToken
 from apps.integrations.parsing import BadPayload, parse_amount
 from apps.households.services import remove_member
@@ -180,3 +181,31 @@ def test_foreign_amount_without_rate_is_not_saved(client, home, mono, raw_token)
 
     assert (response.status_code, response.json()["error"]) == (400, "rate")
     assert not home.transactions.exists()
+
+
+def knock(client, token, ip):
+    headers = {"Authorization": f"Bearer {token}"}
+    if ip:
+        headers["CF-Connecting-IP"] = ip
+    return client.post(
+        reverse("integrations:shortcut_api"), json.dumps({"amount": "20", "merchant": "АТБ"}),
+        content_type="application/json", headers=headers,
+    ).status_code
+
+
+def test_wrong_tokens_from_one_address_are_limited(client, home, mono, raw_token):
+    codes = [knock(client, "wrong", "203.0.113.5") for _attempt in range(MAX_WRONG_TOKENS + 2)]
+
+    assert codes == [401] * MAX_WRONG_TOKENS + [429] * 2
+    assert knock(client, raw_token, "203.0.113.6") == 201
+
+
+def test_right_token_is_not_counted(client, home, mono, raw_token):
+    assert 429 not in [knock(client, raw_token, "203.0.113.5") for _attempt in range(MAX_WRONG_TOKENS + 2)]
+
+
+def test_requests_without_known_address_are_not_blocked(client, home, mono, raw_token):
+    for _attempt in range(MAX_WRONG_TOKENS + 2):
+        knock(client, "wrong", None)
+
+    assert knock(client, raw_token, None) == 201

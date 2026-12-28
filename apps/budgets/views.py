@@ -1,5 +1,6 @@
 from decimal import Decimal, InvalidOperation
 
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -79,9 +80,10 @@ def limit_hints(request):
 
 
 def limit_amount(request):
+    raw = request.GET.get("value", "")
     try:
-        value = format_amount(Decimal(request.GET.get("value", "")))
-    except InvalidOperation:
+        value = format_amount(LimitForm.base_fields["amount"].clean(raw)) if raw else ""
+    except ValidationError:
         value = ""
     form = LimitForm(household=request.household, initial={"amount": value})
     return render(request, "budgets/_amount_input.html", {"form": form})

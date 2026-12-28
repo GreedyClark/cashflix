@@ -5,6 +5,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.params import parse_id
 from apps.households.models import Currency
 from apps.money.forms import AmountField, default_account, format_amount
 from apps.money.models import Account, Transaction
@@ -75,7 +76,7 @@ class PaymentForm(forms.ModelForm):
         return sorted(set(self.cleaned_data.get("reminders") or []), reverse=True)
 
     def currency_options(self):
-        account = self.fields["account"].queryset.filter(pk=self["account"].value() or None).first()
+        account = self.fields["account"].queryset.filter(pk=parse_id(str(self["account"].value() or ""))).first()
         selected = self["currency"].value() or (account.currency if account else "UAH")
         return [{"code": code, "label": label, "checked": code == selected} for code, label in Currency.choices]
 

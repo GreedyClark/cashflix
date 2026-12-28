@@ -1,7 +1,9 @@
 import json
 import logging
+from ipaddress import ip_address
 
 from django.contrib.auth.decorators import login_not_required
+from django.core.cache import cache
 from django.db import transaction as db_transaction
 from django.http import JsonResponse
 from django.utils import timezone
@@ -18,6 +20,9 @@ from .parsing import BadPayload, parse_amount, parse_moment
 from .sync import minor, process_item, reconcile
 
 log = logging.getLogger(__name__)
+
+MAX_WRONG_TOKENS = 30
+WRONG_TOKENS_WINDOW = 10 * 60
 
 MESSAGES = {
     "amount": "Не вдалося прочитати суму.",
@@ -38,10 +43,22 @@ def read_token(request, payload):
     return str(payload.get("token", "")).strip()
 
 
+def wrong_tokens_key(request):
+    # Cloudflare in front of Render sets this header itself; X-Forwarded-For can be forged
+    address = request.headers.get("CF-Connecting-IP", "")
+    try:
+        return f"wrong_tokens_{ip_address(address)}"
+    except ValueError:
+        return None
+
+
 @csrf_exempt
 @login_not_required
 @require_POST
 def shortcut(request):
+    key = wrong_tokens_key(request)
+    if key and cache.get(key, 0) >= MAX_WRONG_TOKENS:
+        return JsonResponse({"status": "error", "error": "limit", "message": "Забагато спроб. Спробуйте пізніше."}, status=429)
     try:
         payload = json.loads(request.body or b"{}")
     except ValueError:
@@ -52,6 +69,9 @@ def shortcut(request):
     token = ShortcutToken.objects.find(read_token(request, payload))
     if token is None:
         log.info("Shortcut: wrong token")
+        if key:
+            cache.add(key, 0, WRONG_TOKENS_WINDOW)
+            cache.incr(key)
         return JsonResponse({"status": "error", "error": "token", "message": "Невірний токен."}, status=401)
     try:
         response = process(token, payload)
