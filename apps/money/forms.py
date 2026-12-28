@@ -407,7 +407,7 @@ class ValuationForm(forms.ModelForm):
         valuation, created = AccountValuation.objects.update_or_create(
             account=self.instance.account,
             date=self.cleaned_data["date"],
-            defaults={"value": self.cleaned_data["value"]},
+            defaults={"value": self.cleaned_data["value"], "created_at": timezone.now()},
         )
         return valuation
 

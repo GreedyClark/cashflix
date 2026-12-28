@@ -65,6 +65,13 @@ def interest(account, rows, until):
     return result.quantize(CENT)
 
 
+def moved_since(account, valuation):
+    later = Q(date__gt=valuation.date) | Q(date=valuation.date, created_at__gt=valuation.created_at)
+    own = account.transactions.filter(later)
+    incoming = Transaction.objects.filter(later, to_account=account, type=Transaction.Type.TRANSFER)
+    return total(own.incomes(), "amount") + total(incoming, "to_amount") - total(own.exclude(type=Transaction.Type.INCOME), "amount")
+
+
 def investment_for(account, today=None):
     incoming = total(Transaction.objects.filter(to_account=account, type=Transaction.Type.TRANSFER), "to_amount")
     outgoing = total(account.transactions.filter(type=Transaction.Type.TRANSFER), "amount")
@@ -75,7 +82,7 @@ def investment_for(account, today=None):
     valuation = account.valuations.first()
     return Investment(
         invested=invested,
-        value=valuation.value if valuation else account.balance,
+        value=valuation.value + moved_since(account, valuation) if valuation else account.balance,
         payouts=payouts,
         valued_on=valuation.date if valuation else None,
     )

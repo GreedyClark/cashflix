@@ -245,3 +245,50 @@ def test_foreign_account_delete_is_404(yura_client, user):
     foreign = Account.objects.create(household=stranger, name="Чужа")
 
     assert yura_client.post(reverse("money:account_delete", args=[foreign.pk])).status_code == 404
+
+
+def topup(home, mono, fund, amount, date):
+    return Transaction.objects.create(
+        household=home, type="transfer", account=mono, to_account=fund, amount=Decimal(amount), title="Поповнення", date=date
+    )
+
+
+def value_of(fund):
+    return investment_for(Account.objects.with_balance().get(pk=fund.pk)).value
+
+
+def test_money_moved_after_valuation_counts(home, mono, fund, salary):
+    AccountValuation.objects.create(account=fund, date=DAY, value=Decimal("25000"))
+    later = DAY + datetime.timedelta(days=5)
+    topup(home, mono, fund, "3000", later)
+    Transaction.objects.create(household=home, type="transfer", account=fund, to_account=mono, amount=Decimal("1000"), title="Вивід", date=later)
+    Transaction.objects.create(household=home, type="income", account=fund, category=salary, amount=Decimal("200"), title="Виплата", date=later)
+
+    assert value_of(fund) == Decimal("27200")
+
+
+def test_topup_keeps_capital_the_same(home, mono, fund):
+    AccountValuation.objects.create(account=fund, date=DAY, value=Decimal("510"))
+    before = sum(a.converted for a in load_accounts(home, DAY))
+
+    topup(home, mono, fund, "400", DAY)
+
+    assert sum(a.converted for a in load_accounts(home, DAY)) == before
+
+
+def test_new_valuation_on_same_day_includes_earlier_topup(yura_client, home, mono, fund):
+    url = reverse("money:valuation_create", args=[fund.pk])
+    yura_client.post(url, {"value": "20500", "date": "2026-10-15"})
+    topup(home, mono, fund, "1000", DAY)
+    assert value_of(fund) == Decimal("21500")
+
+    yura_client.post(url, {"value": "21600", "date": "2026-10-15"})
+
+    assert value_of(fund) == Decimal("21600")
+
+
+def test_older_operations_do_not_change_valuation(home, mono, fund):
+    AccountValuation.objects.create(account=fund, date=DAY, value=Decimal("25000"))
+    topup(home, mono, fund, "3000", DAY - datetime.timedelta(days=2))
+
+    assert value_of(fund) == Decimal("25000")
