@@ -81,7 +81,7 @@ def month_spending(household, today=None):
     today = today or timezone.localdate()
     period = household.period(today)
     month_start = period.start
-    in_month = Q(transactions__type=Transaction.Type.EXPENSE, transactions__date__gte=month_start)
+    in_month = Q(transactions__type=Transaction.Type.EXPENSE, transactions__date__range=(period.start, period.end))
 
     memberships = list(
         household.memberships.select_related("user").annotate(
@@ -89,7 +89,7 @@ def month_spending(household, today=None):
             operations=Count("transactions", filter=in_month),
         )
     )
-    shared = household.transactions.expenses().filter(date__gte=month_start, member__isnull=True).total_base()
+    shared = household.transactions.expenses().between(period.start, period.end).filter(member__isnull=True).total_base()
     total = sum((m.spent for m in memberships), shared)
 
     segments = [{"name": m.user.name, "amount": m.spent, "color": f"color-{m.color_slot}"} for m in memberships]

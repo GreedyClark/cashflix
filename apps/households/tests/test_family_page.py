@@ -36,3 +36,14 @@ def test_family_page_shows_members_and_invite(auth_client, user):
     assert user.email in html
     assert "Запросити в сім'ю" in html
     assert "Цього місяця витрат ще немає" in html
+
+def test_future_operations_are_not_in_this_month(home, mono, yura):
+    spend(home, mono, "100", member=yura)
+    spend(home, mono, "50")
+    spend(home, mono, "900", member=yura, date=datetime.date(2026, 11, 1))
+    spend(home, mono, "700", date=datetime.date(2026, 12, 29))
+
+    summary = month_spending(home, today=OCT_20)
+
+    assert summary["total"] == Decimal("150")
+    assert summary["memberships"][0].operations == 1

@@ -13,12 +13,12 @@ from .services import merge_categories
 CHANGED = ("categoriesChanged", "closeModal")
 
 
-def category_stats(household, month):
+def category_stats(household, period):
     rows = (
         Transaction.objects.filter(household=household, category__isnull=False)
         .order_by()
         .values("category")
-        .annotate(count=Count("id"), month=Sum("amount_base", filter=Q(date__gte=month)))
+        .annotate(count=Count("id"), month=Sum("amount_base", filter=Q(date__range=(period.start, period.end))))
     )
     return {row["category"]: row for row in rows}
 
@@ -26,7 +26,7 @@ def category_stats(household, month):
 def category_list(request):
     household = request.household
     archived = request.GET.get("archived") == "1"
-    stats = category_stats(household, household.period().start)
+    stats = category_stats(household, household.period())
     categories = (
         household.categories.filter(is_archived=archived)
         .annotate(limit_count=Count("limits", distinct=True), payment_count=Count("recurring_payments", distinct=True))

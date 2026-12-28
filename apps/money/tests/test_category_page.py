@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.budgets.models import Limit
 from apps.households.services import create_household
@@ -143,3 +144,17 @@ def test_foreign_category_is_hidden(yura_client, user):
     assert yura_client.get(reverse("money:category_edit", args=[category.pk])).status_code == 404
     assert yura_client.post(reverse("money:category_delete", args=[category.pk])).status_code == 404
     assert yura_client.get(reverse("money:category_merge", args=[category.pk])).status_code == 404
+
+
+def test_future_operations_do_not_count_this_month(yura_client, home, mono, cafe):
+    today = timezone.localdate()
+    spend(home, mono, cafe, "100")
+    Transaction.objects.update(date=today)
+    future = spend(home, mono, cafe, "900")
+    future.date = home.period(today).end + datetime.timedelta(days=1)
+    future.save()
+
+    response = yura_client.get(reverse("money:categories"))
+
+    shown = next(c for c in response.context["groups"][0]["items"] if c.pk == cafe.pk)
+    assert (shown.month_total, shown.count) == (Decimal("100"), 2)
