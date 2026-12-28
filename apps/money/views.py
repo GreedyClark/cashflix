@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from apps.core.htmx import toast_response
 from apps.goals.services import moved_to_savings
 
-from .accounts import load_accounts, month_flow, rate_changes
+from .accounts import load_accounts, month_flows, rate_changes
 from .categorize import remember
 from .export import build_workbook, file_name
 from .forms import AccountForm, TransactionFilterForm, TransactionForm, ValuationForm, next_month
@@ -193,10 +193,11 @@ def account_list(request):
 
     month_start = today.replace(day=1)
     used = used_account_ids(household)
+    received, spent = month_flows(household, month_start, today)
     for index, account in enumerate(accounts):
         account.tone = tone_for(index)
         account.can_delete = account.pk not in used
-        account.received, account.spent = month_flow(account, month_start, today)
+        account.received, account.spent = received[account.pk], spent[account.pk]
 
     active = accounts if not archived else []
     total = sum((a.converted for a in active if a.converted is not None), Decimal("0"))

@@ -1,12 +1,12 @@
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 
 from django.db.models import Q, Sum
-from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from .models import ExchangeRate, Transaction
+from .models import AccountValuation, ExchangeRate, Transaction
 from .rates import RateNotFound, convert_rate, latest_rate
 
 ZERO = Decimal("0")
@@ -34,18 +34,39 @@ class Investment:
         return round(self.profit / self.invested * 100, 1) if self.invested else None
 
 
-def total(queryset, field):
-    return queryset.aggregate(total=Coalesce(Sum(field), ZERO))["total"]
+class Movements:
+    def __init__(self, accounts):
+        self.by_account = {account.pk: [] for account in accounts}
+        self.valuations = {}
+        if not self.by_account:
+            return
+        rows = Transaction.objects.filter(Q(account__in=self.by_account) | Q(to_account__in=self.by_account))
+        for tx in rows.order_by("date").only("type", "account", "to_account", "amount", "to_amount", "date", "created_at"):
+            for pk in {tx.account_id, tx.to_account_id} & set(self.by_account):
+                self.by_account[pk].append(tx)
+        for valuation in AccountValuation.objects.filter(account__in=self.by_account).order_by("date"):
+            self.valuations[valuation.account_id] = valuation
 
+    def transfers(self, account):
+        moved = []
+        for tx in self.by_account[account.pk]:
+            if tx.is_transfer:
+                moved.append((tx.date, tx.to_amount if tx.to_account_id == account.pk else -tx.amount))
+        return moved
 
-def deposits(account):
-    start = account.starts_on or account.created_at.date()
-    rows = [(start, account.opening_balance)]
-    incoming = Transaction.objects.filter(to_account=account, type=Transaction.Type.TRANSFER)
-    rows += [(max(start, d), amount) for d, amount in incoming.values_list("date", "to_amount")]
-    outgoing = account.transactions.filter(type=Transaction.Type.TRANSFER)
-    rows += [(max(start, d), -amount) for d, amount in outgoing.values_list("date", "amount")]
-    return rows
+    def payouts(self, account):
+        return sum((tx.amount for tx in self.by_account[account.pk] if tx.type == Transaction.Type.INCOME), ZERO)
+
+    def moved_since(self, account, valuation):
+        result = ZERO
+        for tx in self.by_account[account.pk]:
+            if (tx.date, tx.created_at) <= (valuation.date, valuation.created_at):
+                continue
+            if tx.to_account_id == account.pk:
+                result += tx.to_amount
+            else:
+                result += tx.amount if tx.type == Transaction.Type.INCOME else -tx.amount
+        return result
 
 
 def interest(account, rows, until):
@@ -65,31 +86,25 @@ def interest(account, rows, until):
     return result.quantize(CENT)
 
 
-def moved_since(account, valuation):
-    later = Q(date__gt=valuation.date) | Q(date=valuation.date, created_at__gt=valuation.created_at)
-    own = account.transactions.filter(later)
-    incoming = Transaction.objects.filter(later, to_account=account, type=Transaction.Type.TRANSFER)
-    return total(own.incomes(), "amount") + total(incoming, "to_amount") - total(own.exclude(type=Transaction.Type.INCOME), "amount")
-
-
-def investment_for(account, today=None):
-    incoming = total(Transaction.objects.filter(to_account=account, type=Transaction.Type.TRANSFER), "to_amount")
-    outgoing = total(account.transactions.filter(type=Transaction.Type.TRANSFER), "amount")
-    payouts = total(account.transactions.incomes(), "amount")
-    invested = account.opening_balance + incoming - outgoing
+def investment_for(account, today=None, movements=None):
+    movements = movements or Movements([account])
+    payouts = movements.payouts(account)
+    transfers = movements.transfers(account)
+    invested = account.opening_balance + sum((amount for _date, amount in transfers), ZERO)
     if account.is_fixed_income and account.annual_rate:
-        return fixed_investment(account, invested, payouts, today or timezone.localdate())
-    valuation = account.valuations.first()
+        start = account.starts_on or account.created_at.date()
+        rows = [(start, account.opening_balance)] + [(max(start, date), amount) for date, amount in transfers]
+        return fixed_investment(account, invested, payouts, rows, today or timezone.localdate())
+    valuation = movements.valuations.get(account.pk)
     return Investment(
         invested=invested,
-        value=valuation.value + moved_since(account, valuation) if valuation else account.balance,
+        value=valuation.value + movements.moved_since(account, valuation) if valuation else account.balance,
         payouts=payouts,
         valued_on=valuation.date if valuation else None,
     )
 
 
-def fixed_investment(account, invested, payouts, today):
-    rows = deposits(account)
+def fixed_investment(account, invested, payouts, rows, today):
     accrued = interest(account, rows, today)
     paid_monthly = account.payout == account.Payout.MONTHLY
     investment = Investment(
@@ -107,28 +122,35 @@ def fixed_investment(account, invested, payouts, today):
     return investment
 
 
-def month_flow(account, start, end):
-    moved_in = Q(account=account, type=Transaction.Type.INCOME) | Q(to_account=account, type=Transaction.Type.TRANSFER)
-    moved_out = Q(account=account, type__in=[Transaction.Type.EXPENSE, Transaction.Type.TRANSFER])
-    period = Transaction.objects.filter(date__gte=start, date__lte=end)
-    incoming = period.filter(moved_in)
-    received = total(incoming.filter(account=account), "amount") + total(incoming.exclude(account=account), "to_amount")
-    return received, total(period.filter(moved_out), "amount")
+def month_flows(household, start, end):
+    received, spent = defaultdict(Decimal), defaultdict(Decimal)
+    period = household.transactions.between(start, end).order_by()
+    for row in period.values("account", "type").annotate(total=Sum("amount")):
+        target = received if row["type"] == Transaction.Type.INCOME else spent
+        target[row["account"]] += row["total"]
+    for row in period.filter(to_account__isnull=False).values("to_account").annotate(total=Sum("to_amount")):
+        received[row["to_account"]] += row["total"]
+    return received, spent
 
 
 def load_accounts(household, today, archived=False):
     accounts = household.accounts.filter(is_archived=archived).with_balance().select_related("owner__user")
     accounts = sorted(accounts, key=lambda account: KIND_ORDER.index(account.kind))
+    movements = Movements([account for account in accounts if account.is_investment])
+    rates = {currency: rate_or_none(currency, household.base_currency, today) for currency in {a.currency for a in accounts}}
     for account in accounts:
-        account.investment = investment_for(account, today) if account.is_investment else None
+        account.investment = investment_for(account, today, movements) if account.is_investment else None
         account.value = account.investment.value if account.investment else account.balance
-        try:
-            account.rate = convert_rate(account.currency, household.base_currency, today)
-            account.converted = (account.value * account.rate).quantize(CENT)
-        except RateNotFound:
-            account.rate = None
-            account.converted = None
+        account.rate = rates[account.currency]
+        account.converted = None if account.rate is None else (account.value * account.rate).quantize(CENT)
     return accounts
+
+
+def rate_or_none(currency, base_currency, today):
+    try:
+        return convert_rate(currency, base_currency, today)
+    except RateNotFound:
+        return None
 
 
 def rate_changes(today, currencies=("USD", "EUR")):

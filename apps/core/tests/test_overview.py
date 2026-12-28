@@ -5,7 +5,7 @@ import pytest
 from django.urls import reverse
 
 from apps.core.dashboard import Overview
-from apps.money.models import Transaction
+from apps.money.models import Account, AccountValuation, Transaction
 from apps.recurring.models import RecurringPayment
 
 TODAY = datetime.date(2026, 10, 10)
@@ -147,3 +147,16 @@ def test_overdue_payment_stays_in_forecast(home, mono, food, salary, mode):
 
     assert overview.recurring_left == Decimal("5000")
     assert overview.spending()["room"] == Decimal("15000")
+
+
+def test_query_count_does_not_grow_with_investments(client, home, yura, mono, django_assert_max_num_queries):
+    client.force_login(yura.user)
+    for number in range(12):
+        fund = Account.objects.create(household=home, name=f"Фонд {number}", kind="investment", opening_balance=Decimal("100"))
+        add(home, mono, "10", TODAY, type="transfer", to_account=fund)
+        AccountValuation.objects.create(account=fund, date=TODAY, value=Decimal("120"))
+        home.goals.create(name=f"Ціль {number}", target_amount=Decimal("500"), account=fund)
+
+    for name, limit in (("core:home", 60), ("money:accounts", 30), ("goals:goals", 40)):
+        with django_assert_max_num_queries(limit):
+            client.get(reverse(name))

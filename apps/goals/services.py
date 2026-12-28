@@ -14,11 +14,12 @@ ZERO = Decimal("0")
 RESERVE_NAME = "Відкладено на цілі"
 
 
-def account_values(household, today, goals):
+def account_values(household, today, goals, accounts=None):
     linked = {goal.account_id for goal in goals if goal.account_id}
     if not linked:
         return {}
-    values = {account.pk: account.value for account in load_accounts(household, today) if account.pk in linked}
+    accounts = load_accounts(household, today) if accounts is None else accounts
+    values = {account.pk: account.value for account in accounts if account.pk in linked}
     missing = linked - set(values)
     for account in Account.objects.with_balance().filter(pk__in=missing):
         values[account.pk] = account.balance
@@ -34,13 +35,13 @@ def contributions_saved(goals):
     return totals
 
 
-def goal_items(household, today, archived=False):
+def goal_items(household, today, archived=False, accounts=None):
     goals = list(
         household.goals.filter(is_archived=archived)
         .select_related("account", "household")
         .annotate(last_date=Max("contributions__date"))
     )
-    values = account_values(household, today, goals)
+    values = account_values(household, today, goals, accounts)
     contributed = contributions_saved(goals)
     items = []
     for goal in goals:

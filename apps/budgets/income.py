@@ -42,11 +42,12 @@ def whole(value):
     return value.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
 
 
-def counted_categories(household, membership):
+def counted_categories(household, membership, incomes=None):
     chosen = {c.pk for c in membership.income_categories.all()}
     if chosen:
         return chosen
-    incomes = household.categories.filter(kind=Category.Kind.INCOME)
+    if incomes is None:
+        incomes = household.categories.filter(kind=Category.Kind.INCOME)
     default = {c.pk for c in incomes if c.name == DEFAULT_CATEGORY}
     return default or {c.pk for c in incomes}
 
@@ -57,11 +58,17 @@ class MonthIncome:
         self.period = period
         self.today = today
         self.start, self.end = period.income_range()
+        incomes = list(household.categories.filter(kind=Category.Kind.INCOME))
+        self.received = list(household.transactions.incomes().between(self.start, self.end).order_by("date"))
+        self.payments = list(
+            RecurringPayment.objects.filter(household=household, type=Transaction.Type.INCOME, is_active=True)
+            .select_related("account", "household")
+        )
         members = household.memberships.active().select_related("user").prefetch_related("income_categories")
         self.people = {}
         everything = set()
         for membership in members:
-            categories = counted_categories(household, membership)
+            categories = counted_categories(household, membership, incomes)
             everything |= categories
             self.people[membership.pk] = self.collect(membership, categories)
         shared = self.collect(None, everything)
@@ -73,20 +80,15 @@ class MonthIncome:
 
     def collect(self, membership, categories):
         income = Income(membership=membership)
-        received = self.household.transactions.incomes().filter(
-            date__gte=self.start, date__lte=self.end, category__in=categories, member=membership
-        )
-        for tx in received.order_by("date"):
+        member_id = membership.pk if membership else None
+
+        def counts(item):
+            return item.member_id == member_id and item.category_id in categories
+
+        for tx in filter(counts, self.received):
             income.received += tx.amount_base
             income.parts.append(Part(tx.date, tx.amount_base, True))
-        payments = RecurringPayment.objects.filter(
-            household=self.household,
-            type=Transaction.Type.INCOME,
-            is_active=True,
-            member=membership,
-            category__in=categories,
-        ).select_related("account", "household")
-        for payment in payments:
+        for payment in filter(counts, self.payments):
             amount = in_base(payment, payment.amount, self.today)
             if amount is None:
                 continue

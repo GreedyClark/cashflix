@@ -41,6 +41,10 @@ def as_floats(values):
     return [None if value is None else float(value) for value in values]
 
 
+def sum_between(amounts, start, end):
+    return sum((amount for day, amount in amounts.items() if start <= day <= end), ZERO)
+
+
 def incomes_of(transactions, period, until):
     start, end = period.income_range()
     return transactions.incomes().between(start, min(end, until))
@@ -117,8 +121,12 @@ class Overview:
         return self.spent + self.daily_pace * (self.days_in_month - self.day) + self.recurring_left
 
     @cached_property
+    def month_income(self):
+        return MonthIncome(self.household, self.period, self.today)
+
+    @cached_property
     def expected_income(self):
-        income = MonthIncome(self.household, self.period, self.today)
+        income = self.month_income
         return income.of(self.member.pk).expected if self.member else income.family.expected
 
     @cached_property
@@ -148,11 +156,14 @@ class Overview:
         }
 
     @cached_property
+    def all_accounts(self):
+        return load_accounts(self.household, self.today)
+
+    @cached_property
     def accounts(self):
-        accounts = load_accounts(self.household, self.today)
         if self.member:
-            return [account for account in accounts if account.owner_id == self.member.pk]
-        return accounts
+            return [account for account in self.all_accounts if account.owner_id == self.member.pk]
+        return self.all_accounts
 
     @cached_property
     def total_balance(self):
@@ -197,11 +208,10 @@ class Overview:
 
     def half_year(self):
         periods = [self.period.shift(offset) for offset in range(-5, 1)]
-        earned, spent = [], []
-        for period in periods:
-            until = min(period.end, self.today)
-            earned.append(incomes_of(self.transactions, period, until).total_base())
-            spent.append(self.transactions.between(period.start, until).expenses().total_base())
+        income_by_day = by_day(self.transactions.incomes().between(periods[0].income_range()[0], self.today))
+        spent_by_day = by_day(self.transactions.between(periods[0].start, self.today).expenses())
+        earned = [sum_between(income_by_day, *period.income_range()) for period in periods]
+        spent = [sum_between(spent_by_day, period.start, period.end) for period in periods]
         saved = [e - s for e, s in zip(earned, spent)]
         finished = saved[:-1]
         best = max(range(len(finished)), key=lambda i: finished[i]) if finished else None
@@ -233,12 +243,15 @@ class Overview:
             })
         return items
 
-    def limits(self):
+    @cached_property
+    def limit_items(self):
         limits = Limit.objects.filter(household=self.household).select_related("category", "member__user")
         if self.member:
             limits = limits.filter(Q(member__isnull=True) | Q(member=self.member))
-        income = MonthIncome(self.household, self.period, self.today)
-        return [limit_item(limit, limit.spent, income) for limit in limits.with_spent(self.period.start, self.period.end)]
+        return [limit_item(limit, limit.spent, self.month_income) for limit in limits.with_spent(self.period.start, self.period.end)]
+
+    def limits(self):
+        return self.limit_items
 
     def pace(self):
         return round(self.day / self.days_in_month * 100)
@@ -263,7 +276,7 @@ class Overview:
         return days
 
     def goals(self):
-        return goal_items(self.household, self.today)
+        return goal_items(self.household, self.today, accounts=self.all_accounts)
 
     def chart_data(self, spending, half_year, categories):
         return {
