@@ -4,12 +4,13 @@ import logging
 from django.contrib.auth.decorators import login_not_required
 from django.db import transaction as db_transaction
 from django.http import JsonResponse
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from apps.money.ingest import ingest
 from apps.money.models import Transaction
-from apps.money.rates import RateNotFound
+from apps.money.rates import RateNotFound, convert_amount
 
 from . import wallet
 from .models import MonobankAccount, MonobankConnection, ShortcutAttempt, ShortcutToken
@@ -74,9 +75,11 @@ def process(token, payload):
     except BadPayload as problem:
         return error(str(problem))
 
-    currency = wallet.currency_of(payload.get("amount"), household)
+    paid_in = wallet.currency_of(payload.get("amount"))
     with db_transaction.atomic():
-        account, note = wallet.resolve(household, membership, token, payload.get("card"), currency, amount, moment)
+        account, note = wallet.resolve(
+            household, membership, token, payload.get("card"), paid_in or household.base_currency, amount, moment
+        )
     if note == wallet.SKIPPED:
         return JsonResponse({"status": "skipped", "message": "Ця картка не записується: операції приходять з Monobank."})
     if account is None:
@@ -89,7 +92,10 @@ def process(token, payload):
 
     kind = Transaction.Type.INCOME if str(payload.get("type", "")).lower() in ("income", "дохід") else Transaction.Type.EXPENSE
     title = str(payload.get("merchant") or payload.get("title") or "").strip() or "Apple Pay"
+    original = f"{amount} {paid_in}" if paid_in and paid_in != account.currency else ""
     try:
+        if original:
+            amount = convert_amount(amount, paid_in, account.currency, timezone.localdate(moment))
         tx, status = ingest(
             household,
             account=account,
@@ -100,6 +106,8 @@ def process(token, payload):
             external_id=str(payload.get("id") or "")[:64],
             member=membership,
             kind=kind,
+            note=f"{original} за курсом НБУ" if original else "",
+            needs_review=bool(original),
         )
     except RateNotFound:
         return error("rate")
@@ -114,16 +122,18 @@ def process(token, payload):
         "account": tx.account.name,
         "category": tx.category.name if tx.category else "",
         "review": tx.needs_review,
-        "message": (f"Створено рахунок «{account.name}». " if note == wallet.CREATED else "") + summary(tx, status),
+        "message": (f"Створено рахунок «{account.name}». " if note == wallet.CREATED else "") + summary(tx, status, original),
     }, status=201 if status == "created" else 200)
 
 
-def summary(tx, status):
+def summary(tx, status, original=""):
     if status == "duplicate":
         return f"Вже записано: {tx.title}"
     category = tx.category.name if tx.category else ""
     text = f"{tx.title} · {tx.amount} {tx.currency} · {category}"
-    if tx.needs_review:
+    if original:
+        text += f" ({original} за курсом НБУ, перевірте суму)"
+    elif tx.needs_review:
         text += " (перевірте категорію)"
     if tx.duplicate_of_id:
         text += " · можливий дубль"
@@ -133,6 +143,8 @@ def summary(tx, status):
 @csrf_exempt
 @login_not_required
 def monobank_webhook(request, secret):
+    if not secret.isprintable():
+        return JsonResponse({"status": "unknown"}, status=404)
     connection = (
         MonobankConnection.objects.filter(webhook_secret=secret, membership__left_at__isnull=True)
         .exclude(webhook_secret="")

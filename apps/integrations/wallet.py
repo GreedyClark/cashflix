@@ -24,7 +24,7 @@ ALIASES = {
     "izibank": "ізібанк",
 }
 MONOBANK_WORDS = ("моно", "monobank")
-SYMBOLS = {"$": "USD", "€": "EUR"}
+SYMBOLS = {"$": "USD", "€": "EUR", "₴": "UAH", "грн": "UAH"}
 CREATED = "created"
 SKIPPED = "skipped"
 
@@ -34,12 +34,12 @@ def card_key(name):
     return " ".join(ALIASES.get(word, word) for word in words)[:80]
 
 
-def currency_of(raw_amount, household):
+def currency_of(raw_amount):
     text = str(raw_amount or "")
     for symbol, code in SYMBOLS.items():
-        if symbol in text or code in text.upper():
+        if symbol in text.lower() or code in text.upper():
             return code
-    return household.base_currency
+    return None
 
 
 def usable_accounts(household):

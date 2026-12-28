@@ -37,7 +37,7 @@ def enrich(twin, guess, title):
 
 
 def ingest(household, *, account, amount, title, source, occurred_at=None, external_id="", member=None,
-           kind=Transaction.Type.EXPENSE, category=None, mcc=None, note=""):
+           kind=Transaction.Type.EXPENSE, category=None, mcc=None, note="", needs_review=False):
     occurred_at = occurred_at or timezone.now()
     if external_id:
         existing = household.transactions.filter(source=source, external_id=external_id).first()
@@ -62,7 +62,7 @@ def ingest(household, *, account, amount, title, source, occurred_at=None, exter
         member=member,
         source=source,
         external_id=external_id,
-        needs_review=bool(guess and guess.needs_review),
+        needs_review=needs_review or bool(guess and guess.needs_review),
         duplicate_of=twin,
     )
     try:

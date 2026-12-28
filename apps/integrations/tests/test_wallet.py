@@ -27,10 +27,11 @@ def test_card_key_understands_latin_bank_names():
     assert card_key("PrivatBank Універсальна") == "приватбанк універсальна"
 
 
-def test_currency_from_amount(home):
-    assert currency_of("$12.50", home) == "USD"
-    assert currency_of("12,50 €", home) == "EUR"
-    assert currency_of("486 ₴", home) == "UAH"
+def test_currency_from_amount():
+    assert currency_of("$12.50") == "USD"
+    assert currency_of("12,50 €") == "EUR"
+    assert currency_of("486 ₴") == "UAH"
+    assert currency_of("486") is None
 
 
 def test_new_card_becomes_account_and_is_reused(client, home, yura, mono, raw_token):

@@ -145,3 +145,38 @@ def test_attempts_keep_only_recent(client, yura, mono, raw_token):
     for number in range(35):
         post(client, raw_token, amount=str(number + 1), merchant="x", card="Монобанк", id=f"r{number}")
     assert yura.shortcut_attempts.count() == 30
+
+
+@pytest.mark.parametrize("raw, currency, expected", [("$20.00", "UAH", "826.40"), ("826,40 ₴", "USD", "20.00"), ("USD 20", "UAH", "826.40")])
+def test_foreign_amount_is_converted_and_marked(client, home, mono, raw_token, usd_rate, raw, currency, expected):
+    mono.currency = currency
+    mono.save()
+
+    response = post(client, raw_token, amount=raw, merchant="АТБ", card="Монобанк")
+
+    tx = home.transactions.get()
+    assert (tx.amount, tx.currency) == (Decimal(expected), currency)
+    assert tx.needs_review and response.json()["review"]
+    assert "20.00 USD" in tx.note or "826.40 UAH" in tx.note
+    assert "перевірте суму" in response.json()["message"]
+
+
+@pytest.mark.parametrize("raw", ["20", "20 ₴", "UAH 20", "20 грн"])
+def test_own_currency_is_not_converted(client, home, mono, raw_token, usd_rate, raw):
+    post(client, raw_token, amount=raw, merchant="АТБ", card="Монобанк")
+
+    tx = home.transactions.get()
+    assert (tx.amount, tx.note, tx.needs_review) == (Decimal("20.00"), "", False)
+
+
+def test_amount_without_symbol_uses_account_currency(client, home, usd_account, raw_token, usd_rate):
+    post(client, raw_token, amount="20", merchant="АТБ", card="Доларовий")
+
+    assert home.transactions.get().amount == Decimal("20.00")
+
+
+def test_foreign_amount_without_rate_is_not_saved(client, home, mono, raw_token):
+    response = post(client, raw_token, amount="$20.00", merchant="АТБ", card="Монобанк")
+
+    assert (response.status_code, response.json()["error"]) == (400, "rate")
+    assert not home.transactions.exists()
