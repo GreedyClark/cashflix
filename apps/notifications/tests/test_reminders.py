@@ -3,6 +3,7 @@ import json
 from decimal import Decimal
 
 import pytest
+import requests
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -14,6 +15,7 @@ from apps.recurring.services import run_due_payments
 from apps.twofactor import telegram
 from apps.twofactor.models import SecondFactor, TelegramRequest
 
+PUSH = "https://fcm.googleapis.com/fcm/send"
 TODAY = datetime.date(2026, 10, 25)
 NINE = timezone.make_aware(datetime.datetime(2026, 10, 25, 9, 5))
 
@@ -175,7 +177,7 @@ def test_same_currency_as_account_is_stored_empty(client, home, yura, mono):
 
 def test_push_subscription_saved_and_validated(client, yura):
     client.force_login(yura.user)
-    good = {"endpoint": "https://push.example/abc", "keys": {"p256dh": "key", "auth": "secret"}}
+    good = {"endpoint": "https://fcm.googleapis.com/abc", "keys": {"p256dh": "key", "auth": "secret"}}
 
     assert client.post(reverse("notifications:subscribe"), json.dumps(good), content_type="application/json").status_code == 200
     assert client.post(reverse("notifications:subscribe"), json.dumps({"endpoint": "http://x"}), content_type="application/json").status_code == 400
@@ -184,7 +186,7 @@ def test_push_subscription_saved_and_validated(client, yura):
 
 @override_settings(VAPID_PUBLIC_KEY="pub", VAPID_PRIVATE_KEY="priv")
 def test_push_reminder_sent(flat, yura, monkeypatch, usd_rate):
-    PushSubscription.objects.create(user=yura.user, endpoint="https://push.example/1", p256dh="k", auth="a")
+    PushSubscription.objects.create(user=yura.user, endpoint="https://fcm.googleapis.com/1", p256dh="k", auth="a")
     sent = []
     monkeypatch.setattr(push, "webpush", lambda **kwargs: sent.append(json.loads(kwargs["data"])))
 
@@ -225,3 +227,87 @@ def test_telegram_for_notifications_does_not_enable_two_factor(client, yura, out
     assert response["HX-Redirect"] == reverse("notifications:settings")
     factor = SecondFactor.objects.get(user=yura.user)
     assert (factor.telegram_chat_id, factor.method) == (555, "none")
+
+
+@pytest.mark.parametrize("endpoint", [
+    "https://127.0.0.1:8000/x",
+    "https://169.254.169.254/latest/meta-data",
+    "https://localhost/x",
+    "https://example.com/x",
+    "https://fcm.googleapis.com.evil.com/x",
+    "https://evilpush.apple.com/x",
+    "https://fcm.googleapis.com@127.0.0.1/x",
+    "https://127.0.0.1\\.push.apple.com/x",
+    "https://fcm.googleapis.com:8443/x",
+    "https://fcm.googleapis.com:bad/x",
+    "https://[::1/x",
+    "http://fcm.googleapis.com/x",
+])
+def test_push_accepts_only_known_services(client, yura, endpoint):
+    client.force_login(yura.user)
+    data = {"endpoint": endpoint, "keys": {"p256dh": "k", "auth": "a"}}
+
+    response = client.post(reverse("notifications:subscribe"), json.dumps(data), content_type="application/json")
+
+    assert response.status_code == 400
+    assert not PushSubscription.objects.exists()
+
+
+@pytest.mark.parametrize("endpoint", [
+    "https://fcm.googleapis.com/fcm/send/abc:def",
+    "https://web.push.apple.com/abc",
+    "https://updates.push.services.mozilla.com/wpush/v2/abc",
+    "https://wns2-par02p.notify.windows.com/w/?token=abc",
+])
+def test_push_knows_browser_services(endpoint):
+    assert push.is_known_service(endpoint)
+
+
+@override_settings(VAPID_PUBLIC_KEY="pub", VAPID_PRIVATE_KEY="priv")
+def test_saved_unknown_endpoint_is_never_called(yura, monkeypatch):
+    PushSubscription.objects.create(user=yura.user, endpoint="https://127.0.0.1/x", p256dh="k", auth="a")
+    called = []
+    monkeypatch.setattr(push, "webpush", lambda **kwargs: called.append(kwargs))
+
+    assert push.send_all(yura.user, "t", "b") == 0
+    assert called == []
+
+
+@override_settings(VAPID_PUBLIC_KEY="pub", VAPID_PRIVATE_KEY="priv")
+@pytest.mark.parametrize("problem", [requests.ConnectionError("down"), requests.Timeout("slow"), ValueError("bad key")])
+def test_broken_subscription_does_not_stop_others(flat, yura, olya, usd_rate, monkeypatch, problem):
+    flat.member = None
+    flat.save()
+    PushSubscription.objects.create(user=yura.user, endpoint=f"{PUSH}/bad", p256dh="k", auth="a")
+    PushSubscription.objects.create(user=olya.user, endpoint=f"{PUSH}/good", p256dh="k", auth="a")
+    sent = []
+
+    def fake(**kwargs):
+        assert kwargs["timeout"]
+        if kwargs["subscription_info"]["endpoint"].endswith("bad"):
+            raise problem
+        sent.append(kwargs)
+
+    monkeypatch.setattr(push, "webpush", fake)
+
+    assert reminders.send_reminders(NINE) == 1
+    assert len(sent) == 1
+
+
+def test_unexpected_error_for_one_person_does_not_stop_others(flat, yura, olya, usd_rate, monkeypatch):
+    flat.member = None
+    flat.save()
+    for member in (yura, olya):
+        PushSubscription.objects.create(user=member.user, endpoint=f"{PUSH}/{member.pk}", p256dh="k", auth="a")
+    reached = []
+
+    def fake(user, items, chat_id):
+        if user == yura.user:
+            raise RuntimeError("boom")
+        reached.append(user)
+        return 1
+
+    monkeypatch.setattr(reminders, "deliver", fake)
+
+    assert reminders.send_reminders(NINE) == 1
+    assert reached == [olya.user]

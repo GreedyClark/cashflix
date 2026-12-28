@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 
 from django.contrib.auth import get_user_model
@@ -13,6 +14,8 @@ from apps.twofactor.models import SecondFactor
 
 from . import push
 from .models import NotifySettings, PushSubscription
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -123,16 +126,22 @@ def send_reminders(now=None):
     today = now.date()
     count = 0
     for user in recipients():
-        notify = NotifySettings.of(user)
-        if notify.last_sent_on == today or now.time() < notify.remind_at:
-            continue
-        notify.last_sent_on = today
-        notify.save(update_fields=["last_sent_on"])
-        items = due_items(user, today)
-        if not items:
-            continue
-        factor = SecondFactor.objects.filter(user=user).first()
-        chat_id = factor.telegram_chat_id if factor and notify.telegram else None
-        if deliver(user, items, chat_id):
-            count += 1
+        try:
+            count += remind(user, now, today)
+        except Exception:
+            log.exception("Reminder failed for user %s", user.pk)
     return count
+
+
+def remind(user, now, today):
+    notify = NotifySettings.of(user)
+    if notify.last_sent_on == today or now.time() < notify.remind_at:
+        return False
+    notify.last_sent_on = today
+    notify.save(update_fields=["last_sent_on"])
+    items = due_items(user, today)
+    if not items:
+        return False
+    factor = SecondFactor.objects.filter(user=user).first()
+    chat_id = factor.telegram_chat_id if factor and notify.telegram else None
+    return bool(deliver(user, items, chat_id))

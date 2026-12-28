@@ -53,7 +53,7 @@ def subscribe(request):
         p256dh, auth = str(keys["p256dh"]), str(keys["auth"])
     except (ValueError, KeyError, TypeError):
         return JsonResponse({"status": "error"}, status=400)
-    if not endpoint.startswith("https://") or len(endpoint) > 600 or len(p256dh) > 200 or len(auth) > 100:
+    if not push.is_known_service(endpoint) or len(endpoint) > 600 or len(p256dh) > 200 or len(auth) > 100:
         return JsonResponse({"status": "error"}, status=400)
     PushSubscription.objects.update_or_create(
         endpoint=endpoint, defaults={"user": request.user, "p256dh": p256dh, "auth": auth, "label": label(request)}
