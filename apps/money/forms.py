@@ -12,6 +12,7 @@ from apps.core.params import parse_month
 from .models import Account, AccountValuation, Category, Transaction
 
 SAVING_TITLE = re.compile(r"купівл\w*\s+(валют|долар|євро|злот|usd|eur)|обмін\w*\s+валют|заощадж|накопич|відклад", re.IGNORECASE)
+MAX_AMOUNT = Decimal("999999999.99")
 SAVING_CATEGORY = re.compile(r"заощадж|накопич|відклад", re.IGNORECASE)
 
 
@@ -31,6 +32,10 @@ def next_month(month):
 
 class AmountField(forms.DecimalField):
     def __init__(self, **kwargs):
+        if "max_value" not in kwargs:
+            kwargs["max_value"] = MAX_AMOUNT
+            too_big = {"max_value": _("Завелика сума, найбільше 999 999 999,99.")}
+            kwargs["error_messages"] = {**too_big, **kwargs.get("error_messages", {})}
         kwargs.setdefault("max_digits", 14)
         kwargs.setdefault("decimal_places", 2)
         kwargs.setdefault("localize", True)
@@ -208,8 +213,10 @@ class TransactionForm(forms.ModelForm):
         self.saving_warning = False
         current = Q(pk=self.instance.category_id) if self.instance.category_id else Q(pk__in=[])
         self.fields["category"].queryset = household.categories.filter(Q(is_archived=False) | current)
-        self.fields["account"].queryset = household.accounts.filter(is_archived=False)
-        self.fields["to_account"].queryset = household.accounts.filter(is_archived=False)
+        self.saved_date, self.saved_account = self.instance.date, self.instance.account_id
+        accounts = household.accounts
+        self.fields["account"].queryset = accounts.filter(Q(is_archived=False) | Q(pk=self.instance.account_id))
+        self.fields["to_account"].queryset = accounts.filter(Q(is_archived=False) | Q(pk=self.instance.to_account_id))
         self.fields["member"].queryset = household.memberships.selectable(self.instance.member_id)
 
         self.fields["date"].required = False
@@ -272,7 +279,7 @@ class TransactionForm(forms.ModelForm):
         return cleaned
 
     def save(self, commit=True):
-        if self.instance.pk and {"date", "account"} & set(self.changed_data):
+        if (self.instance.date, self.instance.account_id) != (self.saved_date, self.saved_account):
             self.instance.rate = None
         refund = self.cleaned_data.get("is_refund") and self.instance.type == Transaction.Type.EXPENSE
         self.instance.amount = -abs(self.instance.amount) if refund else abs(self.instance.amount)

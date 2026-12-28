@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from django.core.management import call_command
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.households.services import create_household
 from apps.money import nbu
@@ -292,3 +293,82 @@ def test_older_operations_do_not_change_valuation(home, mono, fund):
     topup(home, mono, fund, "3000", DAY - datetime.timedelta(days=2))
 
     assert value_of(fund) == Decimal("25000")
+
+
+def nbu_answers(monkeypatch, rate):
+    asked = []
+
+    def fetch(on_date):
+        asked.append(on_date)
+        return {"USD": Decimal(rate)} if rate else {}
+
+    monkeypatch.setattr(nbu, "fetch", fetch)
+    return asked
+
+
+def test_stale_rate_is_refreshed(db, monkeypatch):
+    ExchangeRate.objects.create(currency="USD", date=DAY - datetime.timedelta(days=60), rate=Decimal("40"))
+    asked = nbu_answers(monkeypatch, "42")
+
+    assert uah_rate("USD", DAY) == Decimal("42")
+    assert uah_rate("USD", DAY) == Decimal("42")
+    assert asked == [DAY]
+
+
+def test_weekend_uses_friday_rate(db, monkeypatch):
+    ExchangeRate.objects.create(currency="USD", date=DAY - datetime.timedelta(days=3), rate=Decimal("40"))
+    asked = nbu_answers(monkeypatch, "42")
+
+    assert uah_rate("USD", DAY) == Decimal("40")
+    assert asked == []
+
+
+def test_old_rate_is_used_when_bank_is_down_and_bank_is_not_asked_again(db, monkeypatch):
+    ExchangeRate.objects.create(currency="USD", date=DAY - datetime.timedelta(days=60), rate=Decimal("40"))
+    asked = []
+
+    def down(on_date):
+        asked.append(on_date)
+        raise nbu.NbuUnavailable("down")
+
+    monkeypatch.setattr(nbu, "fetch", down)
+
+    assert [uah_rate("USD", DAY - datetime.timedelta(days=n)) for n in range(4)] == [Decimal("40")] * 4
+    assert len(asked) == 1
+
+
+def test_empty_answer_is_not_asked_again(db, monkeypatch):
+    ExchangeRate.objects.create(currency="USD", date=DAY - datetime.timedelta(days=60), rate=Decimal("40"))
+    asked = nbu_answers(monkeypatch, None)
+
+    assert uah_rate("USD", DAY) == uah_rate("USD", DAY) == Decimal("40")
+    assert len(asked) == 1
+
+
+def test_future_date_asks_for_today(db, monkeypatch):
+    asked = nbu_answers(monkeypatch, "42")
+
+    assert uah_rate("USD", timezone.localdate() + datetime.timedelta(days=70)) == Decimal("42")
+    assert asked == [timezone.localdate()]
+
+
+def test_account_of_goal_cannot_be_deleted(yura_client, home):
+    jar = Account.objects.create(household=home, name="Банка", kind="savings", opening_balance=Decimal("9000"))
+    goal = home.goals.create(name="Море", target_amount=Decimal("10000"), account=jar)
+
+    response = yura_client.post(reverse("money:account_delete", args=[jar.pk]))
+
+    assert "Море" in response.content.decode()
+    goal.refresh_from_db()
+    assert goal.account == jar
+    shown = yura_client.get(reverse("money:accounts")).context["accounts"]
+    assert not next(a for a in shown if a.pk == jar.pk).can_delete
+
+
+def test_too_big_interest_rate_does_not_talk_about_amounts(yura_client, home):
+    response = yura_client.post(reverse("money:account_create"), {
+        "name": "Депозит", "kind": "investment", "yield_mode": "fixed", "annual_rate": "150", "currency": "UAH", "owner": "",
+    })
+
+    assert "annual_rate" in response.context["form"].errors
+    assert "Завелика сума" not in response.content.decode()

@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.households.services import create_household, remove_member
-from apps.money.models import Transaction
+from apps.money.models import ExchangeRate, Transaction
 
 
 @pytest.fixture
@@ -211,3 +211,98 @@ def test_missing_rate_is_a_form_error(yura_client, home, usd_account, food):
     assert response.status_code == 200
     assert "Немає курсу валюти" in response.content.decode()
     assert not home.transactions.exists()
+
+
+@pytest.fixture
+def dollars(home, usd_account, food):
+    today = timezone.localdate()
+    old = today - datetime.timedelta(days=40)
+    ExchangeRate.objects.create(currency="USD", date=old, rate=Decimal("40"))
+    ExchangeRate.objects.create(currency="USD", date=today, rate=Decimal("50"))
+    return Transaction.objects.create(
+        household=home, account=usd_account, category=food, amount=Decimal("5"), title="Хостинг", date=old
+    )
+
+
+@pytest.mark.parametrize("fields, expected", [({"when": "today"}, "250.00"), ({"when": "other"}, "200.00")])
+def test_rate_follows_final_date(yura_client, dollars, fields, expected):
+    data = payload(
+        amount="5", title="Хостинг", category=dollars.category_id, account=dollars.account_id, date=dollars.date.isoformat(),
+        **{"initial-date": dollars.date.isoformat()}, **fields,
+    )
+
+    yura_client.post(reverse("money:transaction_edit", args=[dollars.pk]), data)
+
+    dollars.refresh_from_db()
+    assert dollars.amount_base == Decimal(expected)
+
+
+def test_edit_operation_of_archived_accounts(yura_client, home, mono, cash, silpo):
+    transfer = Transaction.objects.create(
+        household=home, type="transfer", account=mono, to_account=cash, amount=Decimal("100"), title="Готівка", date=silpo.date
+    )
+    home.accounts.update(is_archived=True)
+
+    yura_client.post(
+        reverse("money:transaction_edit", args=[silpo.pk]),
+        payload(title="Нова назва", category=silpo.category_id, account=mono.pk),
+    )
+    yura_client.post(
+        reverse("money:transaction_edit", args=[transfer.pk]),
+        payload(type="transfer", title="Зняв готівку", amount="100", account=mono.pk, to_account=cash.pk),
+    )
+
+    silpo.refresh_from_db()
+    transfer.refresh_from_db()
+    assert (silpo.title, transfer.title, transfer.to_account) == ("Нова назва", "Зняв готівку", cash)
+
+
+def test_new_operation_does_not_offer_archived_account(yura_client, mono, cash):
+    mono.is_archived = True
+    mono.save()
+
+    form = yura_client.get(reverse("money:transaction_create")).context["form"]
+
+    assert [o["object"] for o in form.account_options()] == [cash]
+
+
+@pytest.mark.parametrize("amount", ["999999999999,99", "1000000000"])
+def test_huge_amount_is_a_form_error(yura_client, home, usd_account, food, usd_rate, amount):
+    response = yura_client.post(
+        reverse("money:transaction_create"), payload(amount=amount, category=food.pk, account=usd_account.pk)
+    )
+
+    assert "Завелика сума" in response.content.decode()
+    assert not home.transactions.exists()
+    assert yura_client.get(reverse("core:home")).status_code == 200
+
+
+def test_largest_allowed_amount_is_saved(yura_client, home, usd_account, food, usd_rate):
+    yura_client.post(
+        reverse("money:transaction_create"), payload(amount="999999999,99", category=food.pk, account=usd_account.pk)
+    )
+
+    assert home.transactions.get().amount == Decimal("999999999.99")
+    assert yura_client.get(reverse("core:home")).status_code == 200
+
+
+def test_undo_after_category_is_deleted(yura_client, home, silpo):
+    yura_client.post(reverse("money:transaction_delete", args=[silpo.pk]))
+    silpo.category.delete()
+
+    response = yura_client.post(reverse("money:transaction_undo"))
+
+    assert response.status_code == 200
+    assert "Не вдалося повернути" in response.content.decode()
+    assert not home.transactions.exists()
+
+
+def test_undo_after_account_is_deleted(yura_client, home, silpo):
+    yura_client.post(reverse("money:transaction_delete", args=[silpo.pk]))
+    silpo.account.delete()
+
+    assert "Не вдалося повернути" in yura_client.post(reverse("money:transaction_undo")).content.decode()
+
+
+def test_undo_with_nothing_to_restore(yura_client, home):
+    assert "Операцію повернуто" not in yura_client.post(reverse("money:transaction_undo")).content.decode()

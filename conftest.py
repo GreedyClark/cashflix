@@ -85,7 +85,11 @@ def newcomer_client(client, user):
 
 @pytest.fixture(autouse=True)
 def offline_nbu(monkeypatch):
+    from django.core.cache import cache
+
     from apps.money import nbu
+
+    cache.clear()
 
     def unavailable(on_date):
         raise nbu.NbuUnavailable("offline in tests")

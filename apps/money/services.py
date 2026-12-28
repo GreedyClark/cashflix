@@ -3,7 +3,9 @@ from decimal import Decimal
 
 from django.db import transaction
 
-from .models import Category, Transaction
+from apps.households.models import Membership
+
+from .models import Category, MerchantRule, Transaction
 
 DEFAULT_EXPENSE_CATEGORIES = [
     ("Продукти", "shopping-cart", 1),
@@ -61,6 +63,13 @@ def snapshot(transaction):
     return data
 
 
+def links_exist(household, data):
+    accounts = {data["account_id"], data["to_account_id"]} - {None}
+    if household.accounts.filter(pk__in=accounts).count() != len(accounts):
+        return False
+    return data["category_id"] is None or household.categories.filter(pk=data["category_id"]).exists()
+
+
 def restore_contribution(transaction, data):
     goal = transaction.household.goals.filter(pk=data["goal_id"]).first()
     if goal is None:
@@ -82,6 +91,8 @@ def restore(household, data):
     pk = data["pk"]
     if data["household_id"] != household.pk or household.transactions.filter(pk=pk).exists():
         return None
+    if not links_exist(household, data):
+        return None
     transaction = Transaction(pk=pk, household=household)
     for field in Transaction._meta.concrete_fields:
         if field.attname in data:
@@ -100,6 +111,9 @@ def restore(household, data):
 def merge_categories(source, target):
     moved = source.transactions.update(category=target)
     source.recurring_payments.update(category=target)
+    MerchantRule.objects.filter(category=source).update(category=target)
+    for membership in Membership.objects.filter(income_categories=source):
+        membership.income_categories.add(target)
     for limit in source.limits.all():
         if target.limits.filter(member=limit.member).exists():
             limit.delete()

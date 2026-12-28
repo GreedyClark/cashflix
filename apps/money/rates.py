@@ -1,6 +1,12 @@
+from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.core.cache import cache
+from django.utils import timezone
 from django.utils.translation import gettext as _
+
+FRESH_FOR = timedelta(days=3)
+ASK_AGAIN = 5 * 60
 
 
 class RateNotFound(Exception):
@@ -13,9 +19,11 @@ def uah_rate(currency, on_date):
     if currency == "UAH":
         return Decimal("1")
 
-    rate = latest_rate(currency, on_date)
-    if rate is None:
-        rate = download_rate(currency, on_date)
+    on_date = min(on_date, timezone.localdate())
+    saved = latest(currency, on_date)
+    if saved and on_date - saved.date <= FRESH_FOR:
+        return saved.rate
+    rate = download_rate(currency, on_date) or (saved.rate if saved else None)
     if rate is None:
         raise RateNotFound(_("Немає курсу %(currency)s на %(date)s") % {"currency": currency, "date": on_date})
     return rate
@@ -32,21 +40,29 @@ def convert_amount(amount, source, target, on_date):
     return (amount * convert_rate(source, target, on_date)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def latest_rate(currency, on_date):
+def latest(currency, on_date):
     from .models import ExchangeRate
 
-    return (
-        ExchangeRate.objects.filter(currency=currency, date__lte=on_date)
-        .order_by("-date")
-        .values_list("rate", flat=True)
-        .first()
-    )
+    return ExchangeRate.objects.filter(currency=currency, date__lte=on_date).order_by("-date").first()
+
+
+def latest_rate(currency, on_date):
+    saved = latest(currency, on_date)
+    return saved.rate if saved else None
 
 
 def download_rate(currency, on_date):
     from .nbu import NbuUnavailable, save_rates
 
-    try:
-        return save_rates(on_date).get(currency)
-    except NbuUnavailable:
+    # pages convert many amounts, so one failed request must not be repeated for each of them
+    down, empty = "nbu_down", f"nbu_empty_{currency}_{on_date}"
+    if cache.get(down) or cache.get(empty):
         return None
+    try:
+        rate = save_rates(on_date).get(currency)
+    except NbuUnavailable:
+        cache.set(down, True, ASK_AGAIN)
+        return None
+    if rate is None:
+        cache.set(empty, True, ASK_AGAIN)
+    return rate

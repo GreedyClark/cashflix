@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from apps.budgets.models import Limit
 from apps.households.services import create_household
-from apps.money.models import Category, Transaction
+from apps.money.models import Category, MerchantRule, Transaction
 from apps.recurring.models import RecurringPayment
 
 DAY = datetime.date(2026, 10, 10)
@@ -158,3 +158,23 @@ def test_future_operations_do_not_count_this_month(yura_client, home, mono, cafe
 
     shown = next(c for c in response.context["groups"][0]["items"] if c.pk == cafe.pk)
     assert (shown.month_total, shown.count) == (Decimal("100"), 2)
+
+
+def test_merge_keeps_remembered_shops(yura_client, home, mono, cafe, food):
+    MerchantRule.objects.create(household=home, key="aroma kava", category=cafe)
+
+    yura_client.post(reverse("money:category_merge", args=[cafe.pk]), {"target": food.pk})
+
+    assert MerchantRule.objects.get(key="aroma kava").category == food
+
+
+def test_merge_keeps_income_choice(yura_client, home, yura, olya):
+    side = home.categories.create(kind="income", name="Підробіток")
+    gifts = home.categories.get(kind="income", name="Подарунки")
+    yura.income_categories.set([side])
+    olya.income_categories.set([side, gifts])
+
+    yura_client.post(reverse("money:category_merge", args=[side.pk]), {"target": gifts.pk})
+
+    assert list(yura.income_categories.all()) == [gifts]
+    assert list(olya.income_categories.all()) == [gifts]

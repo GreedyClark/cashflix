@@ -2997,6 +2997,8 @@ a.bar-col:hover i {
   left: 50%;
   bottom: 28px;
   z-index: 70;
+  width: max-content;
+  max-width: calc(100vw - 24px);
   transform: translateX(-50%);
 }
 
@@ -3009,7 +3011,6 @@ a.bar-col:hover i {
   background: var(--ink);
   color: var(--canvas);
   font-weight: 500;
-  white-space: nowrap;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   animation: toast-in 0.25s ease-out, toast-out 0.3s ease-in 2.6s forwards;
 }

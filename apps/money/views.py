@@ -175,8 +175,10 @@ def transaction_not_duplicate(request, pk):
 @require_POST
 def transaction_undo(request):
     data = request.session.pop(UNDO_KEY, None)
-    if data:
-        restore(request.household, data)
+    if data is None:
+        return toast_response(request, _("Цю операцію вже не можна повернути"))
+    if restore(request.household, data) is None:
+        return toast_response(request, _("Не вдалося повернути: рахунок або категорію вже видалено"))
     return toast_response(request, _("Операцію повернуто"), events=CHANGED)
 
 
@@ -251,12 +253,16 @@ def used_account_ids(household):
     used = set(household.transactions.values_list("account_id", flat=True))
     used |= set(household.transactions.exclude(to_account=None).values_list("to_account_id", flat=True))
     used |= set(household.recurring_payments.values_list("account_id", flat=True))
+    used |= set(household.goals.exclude(account=None).values_list("account_id", flat=True))
     return used
 
 
 @require_POST
 def account_delete(request, pk):
     account = get_object_or_404(request.household.accounts, pk=pk)
+    goal = account.goals.first()
+    if goal:
+        return toast_response(request, _("Рахунок рахує ціль «%(name)s», спершу змініть її") % {"name": goal.name})
     if account.pk in used_account_ids(request.household):
         return toast_response(request, _("По рахунку є операції або регулярні платежі, його можна лише сховати в архів"))
     account.delete()
