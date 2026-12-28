@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from django.utils import dateformat, formats
 from django.utils.translation import gettext as _
 
+from apps.core.params import parse_month
 from apps.recurring.dates import add_months
 
 EARLY_INCOME_DAYS = 3
@@ -29,9 +30,8 @@ class Period:
 
     @classmethod
     def from_key(cls, key, start_day, today):
-        try:
-            month = datetime.datetime.strptime(key or "", "%Y-%m").date()
-        except ValueError:
+        month = parse_month(key)
+        if month is None:
             return cls.containing(today, start_day)
         return cls.starting(month.replace(day=start_day), start_day)
 

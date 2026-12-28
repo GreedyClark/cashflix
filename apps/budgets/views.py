@@ -6,6 +6,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from apps.core.htmx import toast_response
+from apps.core.params import parse_id
 from apps.money.forms import format_amount
 from apps.money.icon_catalog import choices
 
@@ -69,12 +70,11 @@ def limit_delete(request, pk):
 
 
 def limit_hints(request):
-    category = request.GET.get("category")
+    category = parse_id(request.GET.get("category"))
     hints = None
-    if category and category.isdigit():
-        member = request.GET.get("member")
+    if category:
         history = SpendingHistory(request.household, request.household.period())
-        hints = history.for_limit(int(category), int(member) if member and member.isdigit() else None)
+        hints = history.for_limit(category, parse_id(request.GET.get("member")))
     return render(request, "budgets/_hints.html", {"hints": hints})
 
 
@@ -93,10 +93,9 @@ def limit_preview(request):
         percent = Decimal(request.GET.get("percent", "").replace(",", "."))
     except InvalidOperation:
         percent = None
-    if percent is not None and not 0 < percent <= 100:
+    if percent is not None and not (percent.is_finite() and 0 < percent <= 100):
         percent = None
-    member = request.GET.get("member")
-    member_id = int(member) if member and member.isdigit() else None
+    member_id = parse_id(request.GET.get("member"))
     income = MonthIncome(household, household.period(), timezone.localdate())
     base = income.of(member_id)
     share = percent / 100 if percent else None
@@ -106,8 +105,8 @@ def limit_preview(request):
         "now": whole(base.received * share) if share else None,
         "full": whole(base.total * share) if share else None,
     }
-    category = request.GET.get("category")
-    if category and category.isdigit():
+    category = parse_id(request.GET.get("category"))
+    if category:
         history = SpendingHistory(household, household.period())
-        context["previous"] = history.for_limit(int(category), member_id).previous
+        context["previous"] = history.for_limit(category, member_id).previous
     return render(request, "budgets/_percent_preview.html", context)

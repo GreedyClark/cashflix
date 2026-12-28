@@ -10,15 +10,15 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from .daily import run_daily
-from .demo import USERS
-
 from .dashboard import Overview
+from .demo import USERS
 from .insights import Insights
+from .params import parse_id
 
 
 def home(request):
     household = request.household
-    member = household.memberships.active().filter(pk=request.GET.get("member") or None).first()
+    member = household.memberships.active().filter(pk=parse_id(request.GET.get("member"))).first()
     overview = Overview(household, member=member)
 
     spending = overview.spending()
@@ -69,6 +69,6 @@ def health(request):
 @login_not_required
 def daily_task(request, secret):
     expected = settings.CRON_SECRET
-    if not expected or not hmac.compare_digest(secret, expected):
+    if not expected or not hmac.compare_digest(secret.encode(), expected.encode()):
         raise Http404
     return HttpResponse("\n".join(run_daily()), content_type="text/plain")
