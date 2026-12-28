@@ -5,7 +5,7 @@ import pytest
 from django.urls import reverse
 
 from apps.goals.models import Goal, GoalContribution
-from apps.goals.services import goal_items
+from apps.goals.services import goal_items, month_plan
 from apps.households.services import create_household, remove_member
 from apps.money.models import Account, Transaction
 
@@ -330,3 +330,18 @@ def test_edit_contribution_keeps_former_member(yura_client, home, olya):
     yura_client.post(url, {"direction": "in", "amount": "150", "date": "2026-10-20", "member": olya.pk})
 
     assert goal.contributions.get().member == olya
+
+
+def test_money_taken_back_is_not_saved_this_month(home, mono, jar):
+    home.goals.create(name="Море", target_amount=Decimal("20000"), account=jar, monthly_amount=Decimal("300"))
+
+    def move(source, target, amount):
+        home.transactions.create(account=source, to_account=target, type="transfer", amount=Decimal(amount), title="x", date=TODAY)
+
+    move(mono, jar, "100")
+    move(jar, mono, "40")
+    assert month_plan(home, TODAY)["done"] == Decimal("60")
+
+    move(jar, mono, "90")
+    plan = month_plan(home, TODAY)
+    assert (plan["done"], plan["left"], plan["percent"]) == (0, Decimal("300"), 0)

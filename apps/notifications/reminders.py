@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.core.templatetags.money import money
 from apps.money.rates import RateNotFound
@@ -77,7 +78,7 @@ def due_items(user, today):
 
 def telegram_text(items):
     lines = ["🔔 <b>Нагадування про платежі</b>", ""]
-    lines += [f"<b>{item.when}</b>: {item.payment.title} — {item.amount}" for item in items]
+    lines += [f"<b>{item.when}</b>: {escape(item.payment.title)} — {item.amount}" for item in items]
     return "\n".join(lines)
 
 

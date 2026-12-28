@@ -7,7 +7,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.params import parse_month
+from apps.budgets.periods import Period
 
 from .models import Account, AccountValuation, Category, Transaction
 
@@ -20,14 +20,6 @@ def looks_like_saving(title, category):
     if title and SAVING_TITLE.search(title):
         return True
     return bool(category and SAVING_CATEGORY.search(category.name))
-
-
-def month_start(value):
-    return parse_month(value) or timezone.localdate().replace(day=1)
-
-
-def next_month(month):
-    return (month + datetime.timedelta(days=32)).replace(day=1)
 
 
 class AmountField(forms.DecimalField):
@@ -74,6 +66,7 @@ class TransactionFilterForm(forms.Form):
 
     def __init__(self, data, household):
         super().__init__(data)
+        self.household = household
         self.categories = list(household.categories.filter(is_archived=False))
         self.members = list(household.memberships.select_related("user"))
         self.accounts = list(household.accounts.filter(is_archived=False))
@@ -83,26 +76,23 @@ class TransactionFilterForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        cleaned["month"] = month_start(cleaned.get("month"))
+        self.period = Period.from_key(cleaned.get("month"), self.household.month_start_day, timezone.localdate())
         return cleaned
 
     def selected_day(self):
-        month = self.cleaned_data["month"]
+        # a budget month is never longer than 31 days, so a day number belongs to one date only
         day = self.cleaned_data.get("day")
-        if not day:
-            return None
-        try:
-            return month.replace(day=day)
-        except ValueError:
-            return None
+        return next((date for date in self.period.dates() if date.day == day), None)
 
     def filter(self, queryset, by_day=True):
         data = self.cleaned_data
-        month = data.get("month") or month_start(None)
-        if not data.get("review"):
-            queryset = queryset.filter(date__gte=month, date__lt=next_month(month))
-        if by_day and self.selected_day():
-            queryset = queryset.filter(date=self.selected_day())
+        day = self.selected_day() if by_day else None
+        if day:
+            queryset = queryset.filter(date=day)
+        elif not data.get("review"):
+            income = Q(type=Transaction.Type.INCOME)
+            in_period = Q(date__range=(self.period.start, self.period.end))
+            queryset = queryset.filter(~income & in_period | income & Q(date__range=self.period.income_range()))
 
         if data.get("q"):
             queryset = queryset.filter(self.search_query(data["q"]))

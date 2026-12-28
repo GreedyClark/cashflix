@@ -1,5 +1,3 @@
-import calendar
-from datetime import timedelta
 from decimal import Decimal
 
 from django.db.models import Q, Sum
@@ -16,7 +14,7 @@ from apps.goals.services import moved_to_savings
 from .accounts import load_accounts, month_flows, rate_changes
 from .categorize import remember
 from .export import build_workbook, file_name
-from .forms import AccountForm, TransactionFilterForm, TransactionForm, ValuationForm, next_month
+from .forms import AccountForm, TransactionFilterForm, TransactionForm, ValuationForm
 from .models import Account
 from .rates import RateNotFound
 from .services import absorb_halves, looks_like_transfer, restore, snapshot
@@ -24,17 +22,15 @@ from .services import absorb_halves, looks_like_transfer, restore, snapshot
 UNDO_KEY = "undo_transaction"
 
 
-def daily_bars(month, spent_by_day, selected):
+def daily_bars(period, spent_by_day, selected):
     today = timezone.localdate()
-    days_in_month = calendar.monthrange(month.year, month.month)[1]
     highest = max(spent_by_day.values(), default=0)
     bars = []
-    for number in range(1, days_in_month + 1):
-        date = month.replace(day=number)
+    for date in period.dates():
         amount = spent_by_day.get(date, 0)
         bars.append({
             "date": date,
-            "day": number,
+            "day": date.day,
             "amount": amount,
             "height": max(4, round(amount / highest * 100)) if highest and amount else 0,
             "is_today": date == today,
@@ -48,10 +44,10 @@ def transaction_list(request):
     household = request.household
     data = request.GET.copy()
     if not data.get("month"):
-        data["month"] = timezone.localdate().strftime("%Y-%m")
+        data["month"] = household.period().key
     form = TransactionFilterForm(data, household=household)
     form.is_valid()
-    month = form.cleaned_data["month"]
+    period = form.period
     selected_day = form.selected_day()
 
     base = household.transactions.select_related("category", "account", "to_account", "member__user")
@@ -69,20 +65,20 @@ def transaction_list(request):
         days[-1]["items"].append(tx)
 
     spent = transactions.expenses().total_base()
-    following_month = next_month(month)
     earned = transactions.incomes().total_base()
-    saved = moved_to_savings(household, month, following_month - timedelta(days=1))
-    previous_month = (month - timedelta(days=1)).replace(day=1)
+    saved = moved_to_savings(household, period.start, period.end)
+    bars = daily_bars(period, spent_by_day, selected_day)
     filter_names = ("q", "type", "category", "member", "account", "day", "review")
     context = {
         "form": form,
         "days": days,
-        "month": month,
+        "period": period,
         "selected_day": selected_day,
-        "bars": daily_bars(month, spent_by_day, selected_day),
-        "previous_month": previous_month.strftime("%Y-%m"),
-        "next_month": following_month.strftime("%Y-%m"),
-        "has_next": following_month <= timezone.localdate(),
+        "bars": bars,
+        "axis": [bars[0], bars[6], bars[13], bars[20], bars[-1]],
+        "previous_month": period.previous().key,
+        "next_month": period.next().key,
+        "has_next": period.next().start <= timezone.localdate(),
         "spent": spent,
         "earned": earned,
         "balance": earned - spent - saved,
@@ -100,14 +96,14 @@ def transaction_export(request):
     household = request.household
     data = request.GET.copy()
     if not data.get("month"):
-        data["month"] = timezone.localdate().strftime("%Y-%m")
+        data["month"] = household.period().key
     form = TransactionFilterForm(data, household=household)
     form.is_valid()
     base = household.transactions.select_related("category", "account", "to_account", "member__user")
     transactions = form.filter(base).order_by("date", "created_at")
     content = build_workbook(household, transactions, timezone.localdate())
     response = HttpResponse(content, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    response["Content-Disposition"] = f'attachment; filename="{file_name(form.cleaned_data["month"])}"'
+    response["Content-Disposition"] = f'attachment; filename="{file_name(form.period)}"'
     return response
 
 

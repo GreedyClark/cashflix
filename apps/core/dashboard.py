@@ -11,6 +11,7 @@ from apps.budgets.summary import limit_item
 from apps.goals.services import LIVE, goal_items, moved_to_savings
 from apps.money.accounts import load_accounts
 from apps.money.models import Transaction
+from apps.money.totals import by_day, sum_between
 from apps.recurring.services import in_base, unpaid_until
 
 ZERO = Decimal("0")
@@ -21,11 +22,6 @@ def percent_change(now, before):
     if not before:
         return None
     return round((now - before) / before * 100)
-
-
-def by_day(queryset):
-    rows = queryset.order_by().values("date").annotate(total=Sum("amount_base")).values_list("date", "total")
-    return dict(rows)
 
 
 def running_total(amounts, start, days):
@@ -39,10 +35,6 @@ def running_total(amounts, start, days):
 
 def as_floats(values):
     return [None if value is None else float(value) for value in values]
-
-
-def sum_between(amounts, start, end):
-    return sum((amount for day, amount in amounts.items() if start <= day <= end), ZERO)
 
 
 def incomes_of(transactions, period, until):
@@ -245,7 +237,7 @@ class Overview:
 
     @cached_property
     def limit_items(self):
-        limits = Limit.objects.filter(household=self.household).select_related("category", "member__user")
+        limits = Limit.objects.filter(household=self.household, category__is_archived=False).select_related("category", "member__user")
         if self.member:
             limits = limits.filter(Q(member__isnull=True) | Q(member=self.member))
         return [limit_item(limit, limit.spent, self.month_income) for limit in limits.with_spent(self.period.start, self.period.end)]

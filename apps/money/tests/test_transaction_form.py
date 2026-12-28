@@ -320,3 +320,25 @@ def test_empty_operations_offer_first_expense(yura_client, home, mono):
     page = yura_client.get(reverse("money:transactions")).content.decode()
 
     assert "Додати операцію" in page and "Додати рахунок" not in page
+
+
+def test_undo_keeps_bank_id_and_review_mark(yura_client, home, silpo):
+    moment = timezone.make_aware(datetime.datetime(2026, 10, 14, 12, 30))
+    Transaction.objects.filter(pk=silpo.pk).update(source="monobank", external_id="m1", needs_review=True, occurred_at=moment)
+
+    yura_client.post(reverse("money:transaction_delete", args=[silpo.pk]))
+    yura_client.post(reverse("money:transaction_undo"))
+
+    tx = home.transactions.get()
+    assert (tx.external_id, tx.needs_review, tx.occurred_at) == ("m1", True, moment)
+
+
+def test_undo_does_not_double_operation_the_bank_sent_again(yura_client, home, mono, food, silpo):
+    Transaction.objects.filter(pk=silpo.pk).update(source="monobank", external_id="m1")
+    yura_client.post(reverse("money:transaction_delete", args=[silpo.pk]))
+    again = home.transactions.create(account=mono, category=food, amount=5, title="Сільпо", source="monobank", external_id="m1")
+
+    response = yura_client.post(reverse("money:transaction_undo"))
+
+    assert response.status_code == 200
+    assert home.transactions.get() == again

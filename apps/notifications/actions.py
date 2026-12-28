@@ -1,6 +1,7 @@
 import datetime
 
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.core.templatetags.money import money
 from apps.money.rates import RateNotFound
@@ -43,4 +44,4 @@ def handle_button(query):
         telegram.answer(query["id"], "Цей платіж уже записано")
         return
     telegram.answer(query["id"], "Записано")
-    telegram.send(sender, f"✅ {payment.title}: записано {money(amount, payment.account.currency)}")
+    telegram.send(sender, f"✅ {escape(payment.title)}: записано {money(amount, payment.account.currency)}")

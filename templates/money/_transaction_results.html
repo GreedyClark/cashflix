@@ -4,7 +4,7 @@
   <div class="pulse-summary">
     <nav class="month-nav" aria-label="{% translate 'Місяць' %}">
       <a class="icon-btn" href="{% querystring month=previous_month day=None %}" aria-label="{% translate 'Попередній місяць' %}"><c-icon name="chevron-left" /></a>
-      <span class="month-label">{{ month|date:"F Y" }}</span>
+      <span class="month-label">{{ period.label }}</span>
       {% if has_next %}
         <a class="icon-btn" href="{% querystring month=next_month day=None %}" aria-label="{% translate 'Наступний місяць' %}"><c-icon name="chevron-right" /></a>
       {% else %}
@@ -31,7 +31,7 @@
         {% endif %}
       {% endfor %}
     </div>
-    <div class="pulse-axis num"><span>1</span><span>7</span><span>14</span><span>21</span><span>{{ bars|length }}</span></div>
+    <div class="pulse-axis num">{% for bar in axis %}<span>{{ bar.day }}</span>{% endfor %}</div>
   </div>
 </section>
 
@@ -62,12 +62,12 @@
         <span class="empty-icon"><c-icon name="search" /></span>
         <p class="empty-title">{% translate "Нічого не знайдено" %}</p>
         <p class="empty-text">{% translate "Спробуйте інші фільтри або інший місяць." %}</p>
-        <div class="empty-action"><a class="btn-cf" href="{% url 'money:transactions' %}?month={{ month|date:'Y-m' }}">{% translate "Скинути фільтри" %}</a></div>
+        <div class="empty-action"><a class="btn-cf" href="{% url 'money:transactions' %}?month={{ period.key }}">{% translate "Скинути фільтри" %}</a></div>
       </div>
     {% elif has_any %}
       <div class="empty">
         <span class="empty-icon"><c-icon name="calendar" /></span>
-        <p class="empty-title">{% blocktranslate with month=month|date:"F"|lower %}За {{ month }} операцій немає{% endblocktranslate %}</p>
+        <p class="empty-title">{% blocktranslate with month=period.name %}За {{ month }} операцій немає{% endblocktranslate %}</p>
         <p class="empty-text">{% translate "Перегляньте інший місяць стрілками вгорі." %}</p>
       </div>
     {% else %}

@@ -1,17 +1,12 @@
-from decimal import Decimal
 from io import BytesIO
 
-from django.db.models import Sum
-from django.db.models.functions import TruncMonth
-from django.utils import dateformat
 from django.utils.translation import gettext as _
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from apps.recurring.dates import add_months
-
 from .models import Transaction
+from .totals import by_day, sum_between
 
 HEADER_FILL = PatternFill("solid", fgColor="EEF0FB")
 HEADER_FONT = Font(bold=True, color="1F2330")
@@ -122,29 +117,22 @@ def categories_sheet(book, last_row):
 def months_sheet(book, household, today, count=12):
     sheet = book.create_sheet(_("По місяцях"))
     sheet.append([_("Місяць"), _("Дохід"), _("Витрати"), _("Заощаджено"), _("Норма заощаджень")])
-    start = add_months(today.replace(day=1), -(count - 1))
-    rows = (
-        household.transactions.filter(date__gte=start, date__lte=today)
-        .exclude(type=Transaction.Type.TRANSFER)
-        .annotate(period=TruncMonth("date"))
-        .values("period", "type")
-        .annotate(total=Sum("amount_base"))
-    )
-    totals = {(row["period"], row["type"]): row["total"] for row in rows}
-    for offset in range(count):
-        month = add_months(start, offset)
-        row = offset + 2
+    current = household.period(today)
+    periods = [current.shift(-offset) for offset in reversed(range(count))]
+    days = household.transactions.between(periods[0].income_range()[0], today)
+    earned, spent = by_day(days.incomes()), by_day(days.expenses())
+    for row, period in enumerate(periods, start=2):
         sheet.append([
-            dateformat.format(month, "F Y"),
-            totals.get((month, Transaction.Type.INCOME), Decimal("0")),
-            totals.get((month, Transaction.Type.EXPENSE), Decimal("0")),
+            period.label,
+            sum_between(earned, *period.income_range()),
+            sum_between(spent, period.start, period.end),
             f"=B{row}-C{row}",
             f"=IF(B{row}=0,0,D{row}/B{row})",
         ])
         for column in ("B", "C", "D"):
             sheet[f"{column}{row}"].number_format = MONEY_FORMAT
         sheet[f"E{row}"].number_format = "0%"
-    style_header(sheet, [18, 14, 14, 14, 18])
+    style_header(sheet, [34, 14, 14, 14, 18])
 
 
 def build_workbook(household, transactions, today):
@@ -157,6 +145,6 @@ def build_workbook(household, transactions, today):
     return stream.getvalue()
 
 
-def file_name(month):
-    return f"cashflix-{month:%Y-%m}.xlsx"
+def file_name(period):
+    return f"cashflix-{period.key}.xlsx"
 

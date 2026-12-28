@@ -32,11 +32,11 @@ def test_bad_links_are_not_found(client, settings, url):
 def test_far_month_falls_back_to_current(auth_client):
     response = auth_client.get(reverse("money:transactions"), {"month": "9999-12"})
 
-    assert response.context["month"] == timezone.localdate().replace(day=1)
+    assert response.context["period"].start == timezone.localdate().replace(day=1)
 
 
 def test_normal_month_still_opens(auth_client):
-    assert auth_client.get(reverse("money:transactions"), {"month": "2026-03"}).context["month"].month == 3
+    assert auth_client.get(reverse("money:transactions"), {"month": "2026-03"}).context["period"].start.month == 3
     assert auth_client.get(reverse("budgets:budget"), {"month": "2026-03"}).context["period"].start.month == 3
 
 

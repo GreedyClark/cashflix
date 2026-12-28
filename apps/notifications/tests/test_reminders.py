@@ -356,3 +356,15 @@ def test_overlapping_runs_send_one_reminder(flat, yura, linked, outbox, usd_rate
 
     assert reminders.send_reminders(NINE) == 1
     assert len(messages_of(outbox)) == 1
+
+
+@override_settings(TELEGRAM_BOT_TOKEN="123:abc")
+def test_payment_title_is_escaped_for_telegram(client, flat, linked, outbox, usd_rate):
+    flat.title = "Rent <flat> & more"
+    flat.next_date = timezone.localdate()
+    flat.save()
+
+    assert "Rent &lt;flat&gt; &amp; more" in reminders.telegram_text([reminders.Item(flat, 0)])
+    press(client, f"pay:{flat.pk}:{flat.next_date:%Y%m%d}")
+
+    assert "Rent &lt;flat&gt; &amp; more" in messages_of(outbox)[-1]["text"]

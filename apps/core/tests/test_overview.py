@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 
+from apps.budgets.models import Limit
 from apps.core.dashboard import Overview
 from apps.money.models import Account, AccountValuation, Transaction
 from apps.recurring.models import RecurringPayment
@@ -160,3 +161,11 @@ def test_query_count_does_not_grow_with_investments(client, home, yura, mono, dj
     for name, limit in (("core:home", 60), ("money:accounts", 30), ("goals:goals", 40)):
         with django_assert_max_num_queries(limit):
             client.get(reverse(name))
+
+
+def test_limit_of_archived_category_is_hidden(home, food):
+    Limit.objects.create(household=home, category=food, amount=Decimal("100"))
+    food.is_archived = True
+    food.save()
+
+    assert Overview(home, today=TODAY).limits() == []

@@ -14,8 +14,6 @@ class RateNotFound(Exception):
 
 
 def uah_rate(currency, on_date):
-    from .models import ExchangeRate
-
     if currency == "UAH":
         return Decimal("1")
 

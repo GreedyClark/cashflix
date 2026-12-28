@@ -158,11 +158,10 @@ def goal_saved_in(household, period, today):
     for contribution in contributions:
         total += convert_or_zero(contribution.amount, contribution.in_currency, household.base_currency, today)
     goal_accounts = household.goals.filter(is_archived=False, account__isnull=False).values_list("account", flat=True)
-    transfers = household.transactions.filter(
-        type=Transaction.Type.TRANSFER, date__gte=period.start, date__lte=period.end, account__kind__in=LIVE
-    )
-    total += transfers.filter(to_account__in=goal_accounts).total_base()
-    return total
+    transfers = household.transactions.filter(type=Transaction.Type.TRANSFER).between(period.start, period.end)
+    total += transfers.filter(account__kind__in=LIVE, to_account__in=goal_accounts).total_base()
+    total -= transfers.filter(account__in=goal_accounts, to_account__kind__in=LIVE).total_base()
+    return max(ZERO, total)
 
 
 def month_plan(household, today, items=None):

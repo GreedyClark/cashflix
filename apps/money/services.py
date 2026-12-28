@@ -42,6 +42,7 @@ def create_default_categories(household):
 SNAPSHOT_FIELDS = [
     "type", "date", "title", "note", "account_id", "amount", "currency", "rate", "amount_base",
     "to_account_id", "to_amount", "category_id", "member_id", "source", "created_by_id", "created_at",
+    "external_id", "needs_review", "occurred_at",
 ]
 
 
@@ -93,6 +94,10 @@ def restore(household, data):
         return None
     if not links_exist(household, data):
         return None
+    if data.get("external_id"):
+        sent_again = household.transactions.filter(source=data["source"], external_id=data["external_id"]).first()
+        if sent_again:
+            return sent_again
     transaction = Transaction(pk=pk, household=household)
     for field in Transaction._meta.concrete_fields:
         if field.attname in data:
