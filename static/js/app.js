@@ -35,6 +35,22 @@ document.body.addEventListener("closeModal", function () {
   });
 });
 
+function showSaveError(event) {
+  if (event.detail.requestConfig.verb === "get") {
+    return;
+  }
+  document.querySelectorAll('.toast-zone[role="alert"]').forEach(function (old) {
+    old.remove();
+  });
+  var toast = document.getElementById("save-error").content.firstElementChild.cloneNode(true);
+  // an open dialog covers the rest of the page, so the toast goes inside it
+  (document.querySelector("dialog[open]") || document.body).append(toast);
+}
+
+["htmx:responseError", "htmx:sendError", "htmx:timeout"].forEach(function (name) {
+  document.body.addEventListener(name, showSaveError);
+});
+
 function closeMenus(clicked) {
   document.querySelectorAll("details.menu-cf[open]").forEach(function (menu) {
     if (clicked === menu || !menu.contains(clicked) || clicked.closest(".menu-item")) {

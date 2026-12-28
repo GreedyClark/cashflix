@@ -126,6 +126,9 @@
   </nav>
 
   <div class="toast-zone" id="toast-zone" aria-live="polite"></div>
+  <template id="save-error">
+    <div class="toast-zone" role="alert"><div class="toast-cf long">{% translate "Не вдалося зберегти. Спробуйте ще раз." %}</div></div>
+  </template>
 
   <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/app.js' %}" defer></script>

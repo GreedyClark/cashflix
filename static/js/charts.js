@@ -189,7 +189,8 @@ function drawCharts() {
   });
 }
 
-document.addEventListener("DOMContentLoaded", drawCharts);
+// stylesheets are only guaranteed to be ready on load, and the charts read colors and sizes from them
+window.addEventListener("load", drawCharts);
 document.addEventListener("cashflix:theme", drawCharts);
 document.body.addEventListener("htmx:afterSettle", function (event) {
   if (event.detail.target.id === "overview") drawCharts();
