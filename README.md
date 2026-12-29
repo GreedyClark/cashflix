@@ -38,7 +38,7 @@ The interface is in Ukrainian.
 |---|---|
 | <img src="docs/screenshots/goals.png" width="560"> | <img src="docs/screenshots/mobile-goals.png" width="300"> |
 
-**Recurring payments.** Subscriptions and bills with automatic or manual payment, reminders by web push or Telegram at an hour each person picks.
+**Recurring payments.** Subscriptions and bills with automatic or manual payment, reminders by web push or Telegram at an hour each person picks. The same channels warn when 80% of a limit is spent and when it is used up.
 
 ![Recurring payments](docs/screenshots/payments.png)
 

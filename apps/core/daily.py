@@ -4,6 +4,7 @@ from apps.budgets.months import settle_all
 from apps.households.models import Household
 from apps.money.models import ExchangeRate
 from apps.money.nbu import NbuUnavailable, save_rates
+from apps.notifications.limits import check_all
 from apps.notifications.reminders import send_reminders
 from apps.recurring.services import run_due_payments
 
@@ -24,4 +25,5 @@ def run_daily(now=None):
     created = run_due_payments()
     report.append(f"Recurring: created {len(created)} transaction(s)")
     report.append(f"Reminders: sent to {send_reminders(now)} person(s)")
+    report.append(f"Limits: sent to {check_all(now)} person(s)")
     return report

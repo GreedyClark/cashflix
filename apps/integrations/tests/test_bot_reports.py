@@ -48,12 +48,14 @@ def test_month_moves_and_shortage(bot, home, mono, food, yura):
     assert f"не вистачає {money(800)}" in text
 
 
-def test_limits_show_what_is_left(bot, home, spent, food, yura):
+def test_limits_show_what_is_left(bot, home, spent, food, yura, outbox):
     cafe = home.categories.get(kind="expense", name="Кафе")
     Limit.objects.create(household=home, category=cafe, member=yura, amount=Decimal("1000"))
     Limit.objects.create(household=home, category=food, amount=Decimal("4000"))
 
-    lines = bot.say("/limits")["text"].split("\n")[2:]
+    bot.say("/limits")
+    # the alert about the exceeded limit comes after the answer
+    lines = outbox[0][1]["text"].split("\n")[2:]
 
     assert lines[0].startswith("🔴 Продукти: понад ліміт") and money(500) in lines[0]
     assert lines[1].startswith(f"🟢 Кафе ({yura.user.name}): лишилось") and money(1000) in lines[1]

@@ -45,9 +45,12 @@ def budget(request):
 
 def limit_form(request, limit=None):
     initial = {"category": request.GET.get("category")} if limit is None else None
+    before = (limit.amount, limit.percent) if limit else None
     form = LimitForm(request.POST or None, instance=limit, household=request.household, initial=initial)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        saved = form.save()
+        if before and before != (saved.amount, saved.percent):
+            saved.alerts.all().delete()
         message = _("Ліміт додано") if limit is None else _("Зміни збережено")
         return toast_response(request, message, events=CHANGED)
     category_form = form.category_form

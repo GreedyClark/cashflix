@@ -16,7 +16,7 @@
       <div class="panel-body sec-body">
         <div>
           <h2 class="panel-title">{% translate "Куди надсилати" %}</h2>
-          <p class="bud-hint">{% translate "Нагадування про регулярні платежі. За скільки днів нагадувати, обирається в кожному платежі." %}</p>
+          <p class="bud-hint">{% translate "Нагадування про регулярні платежі та сповіщення про ліміти. За скільки днів нагадувати, обирається в кожному платежі." %}</p>
         </div>
 
         <div class="chan">
@@ -83,6 +83,7 @@
           {{ form.remind_at }}
           {% if factor.has_telegram %}<label class="check-cf">{{ form.telegram }}{% translate "Надсилати в Telegram" %}</label>{% endif %}
         </div>
+        <label class="check-cf">{{ form.limits }}{% translate "Сповіщати, коли витрачено 80% ліміту і коли його вичерпано" %}</label>
         {% for error in form.remind_at.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
         <div class="conn-actions">
           <button class="btn-cf primary" type="submit">{% translate "Зберегти" %}</button>

@@ -9,6 +9,7 @@ class NotifySettings(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notify_settings")
     remind_at = models.TimeField(_("о котрій нагадувати"), default=datetime.time(9, 0))
     telegram = models.BooleanField(_("нагадувати в Telegram"), default=True)
+    limits = models.BooleanField(_("сповіщати про ліміти"), default=True, db_default=True)
     last_sent_on = models.DateField(null=True, blank=True)
 
     class Meta:
@@ -22,6 +23,24 @@ class NotifySettings(models.Model):
     def of(cls, user):
         found, _created = cls.objects.get_or_create(user=user)
         return found
+
+
+class LimitAlert(models.Model):
+    limit = models.ForeignKey("budgets.Limit", on_delete=models.CASCADE, related_name="alerts", verbose_name=_("ліміт"))
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="limit_alerts")
+    month = models.DateField(_("початок місяця"))
+    state = models.CharField(_("стан"), max_length=4)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("сповіщення про ліміт")
+        verbose_name_plural = _("сповіщення про ліміти")
+        constraints = [
+            models.UniqueConstraint(fields=["limit", "user", "month", "state"], name="unique_limit_alert"),
+        ]
+
+    def __str__(self):
+        return f"{self.limit} · {self.month} · {self.state}"
 
 
 class PushSubscription(models.Model):
