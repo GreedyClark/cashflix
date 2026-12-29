@@ -10,6 +10,7 @@ class NotifySettings(models.Model):
     remind_at = models.TimeField(_("о котрій нагадувати"), default=datetime.time(9, 0))
     telegram = models.BooleanField(_("нагадувати в Telegram"), default=True)
     limits = models.BooleanField(_("сповіщати про ліміти"), default=True, db_default=True)
+    ask_category = models.BooleanField(_("питати категорію в Telegram"), default=True, db_default=True)
     last_sent_on = models.DateField(null=True, blank=True)
 
     class Meta:

@@ -42,7 +42,7 @@ The interface is in Ukrainian.
 
 ![Recurring payments](docs/screenshots/payments.png)
 
-**Expenses by message.** Write `coffee 85` to the Telegram bot: it picks the category and offers buttons to change the category or account, or to cancel. `/month`, `/limits` and `/balance` show the current numbers.
+**Expenses by message.** Write `coffee 85` to the Telegram bot: it picks the category and offers buttons to change the category or account, or to cancel. `/month`, `/limits` and `/balance` show the current numbers. When a card payment comes from an unknown shop, the bot asks for its category and remembers the answer.
 
 **Bank imports.**
 - Monobank API: card statements arrive through a webhook. CashFlix subtracts the credit limit from the balance, turns ATM withdrawals into transfers to cash, recognizes refunds and cashback, and merges both halves of a transfer between your own cards.

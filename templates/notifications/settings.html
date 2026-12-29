@@ -84,6 +84,7 @@
           {% if factor.has_telegram %}<label class="check-cf">{{ form.telegram }}{% translate "Надсилати в Telegram" %}</label>{% endif %}
         </div>
         <label class="check-cf">{{ form.limits }}{% translate "Сповіщати, коли витрачено 80% ліміту і коли його вичерпано" %}</label>
+        {% if factor.has_telegram %}<label class="check-cf">{{ form.ask_category }}{% translate "Питати в Telegram категорію, коли магазин незнайомий" %}</label>{% endif %}
         {% for error in form.remind_at.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
         <div class="conn-actions">
           <button class="btn-cf primary" type="submit">{% translate "Зберегти" %}</button>

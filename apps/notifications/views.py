@@ -29,6 +29,7 @@ def notify_settings(request):
             form.instance.last_sent_on = None
         if not (factor and factor.has_telegram):
             form.instance.telegram = True
+            form.instance.ask_category = True
         form.save()
         messages.success(request, _("Збережено."))
         return redirect("notifications:settings")
