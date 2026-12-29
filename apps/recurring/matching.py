@@ -176,3 +176,12 @@ def undo(match, forget=True):
     if forget:
         PaymentAlias.objects.filter(payment=payment, key=merchant_key(match.transaction.title)).delete()
     match.delete()
+
+
+@transaction.atomic
+def remove(operation):
+    """Deletes an operation; a payment that a person marks as paid by hand becomes due again."""
+    match = PaymentMatch.objects.filter(transaction=operation).select_related("payment", "transaction").first()
+    if match and match.payment.is_manual:
+        undo(match, forget=False)
+    Transaction.objects.select_related("household").get(pk=operation.pk).delete()

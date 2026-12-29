@@ -174,11 +174,7 @@ def transaction_delete(request, pk):
         return render(request, "money/_transaction_delete.html", {"transaction": transaction})
 
     request.session[UNDO_KEY] = snapshot(transaction)
-    match = getattr(transaction, "payment_match", None)
-    if match and match.payment.is_manual:
-        matching.undo(match, forget=False)
-        transaction = request.household.transactions.get(pk=pk)
-    transaction.delete()
+    matching.remove(transaction)
     return toast_response(request, _("Операцію видалено"), reverse("money:transaction_undo"), events=CHANGED)
 
 

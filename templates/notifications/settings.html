@@ -24,6 +24,7 @@
           <div>
             <b>Telegram</b>
             <small>{% if factor.has_telegram %}{% if factor.telegram_username %}{% blocktranslate with name=factor.telegram_username %}Підключено до @{{ name }}{% endblocktranslate %}{% else %}{% translate "Підключено" %}{% endif %}{% elif telegram_ready %}{% translate "Бот надсилатиме нагадування з кнопкою «Оплатив»" %}{% else %}{% translate "Бот ще не налаштовано" %}{% endif %}</small>
+            {% if factor.has_telegram %}<small>{% translate "Напишіть боту «кава 85», і він запише витрату." %}</small>{% endif %}
           </div>
           {% if factor.has_telegram %}
             <span class="conn-status{% if form.instance.telegram %} on{% endif %}">{% if form.instance.telegram %}{% translate "увімкнено" %}{% else %}{% translate "вимкнено" %}{% endif %}</span>

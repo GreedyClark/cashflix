@@ -19,8 +19,14 @@ def handle(update):
     text = (message.get("text") or "").strip()
     if text.startswith("/start "):
         on_start(chat["id"], message.get("from") or {}, text.split(maxsplit=1)[1])
+    elif not text or text.startswith("/"):
+        from apps.integrations.bot_expense import HELP
+
+        telegram.send(chat["id"], HELP)
     else:
-        telegram.send(chat["id"], "Я надсилаю запити на вхід і нагадування про платежі CashFlix. Підключити мене можна на сторінці «Сповіщення».")
+        from apps.integrations.bot_expense import on_text
+
+        on_text(chat["id"], message.get("message_id"), text)
 
 
 def on_start(chat_id, sender, code):
@@ -41,10 +47,13 @@ def on_start(chat_id, sender, code):
 def on_button(query):
     action, _sep, code = (query.get("data") or "").partition(":")
     if action not in (APPROVE, DENY):
+        from apps.integrations import bot_expense
         from apps.notifications.actions import ACTIONS, handle_button
 
         if action in ACTIONS:
             handle_button(query)
+        elif action in bot_expense.ACTIONS:
+            bot_expense.on_button(query)
         return
     found = TelegramRequest.objects.filter(kind=TelegramRequest.Kind.LOGIN, code=code).first()
     sender = (query.get("from") or {}).get("id")

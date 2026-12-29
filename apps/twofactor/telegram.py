@@ -74,9 +74,12 @@ def send(chat_id, text, buttons=None, rows=None):
     return call("sendMessage", payload)
 
 
-def edit(chat_id, message_id, text):
+def edit(chat_id, message_id, text, rows=None):
+    payload = {"chat_id": chat_id, "message_id": message_id, "text": text, "parse_mode": "HTML"}
+    if rows:
+        payload["reply_markup"] = {"inline_keyboard": rows}
     try:
-        call("editMessageText", {"chat_id": chat_id, "message_id": message_id, "text": text, "parse_mode": "HTML"})
+        call("editMessageText", payload)
     except TelegramError:
         pass
 

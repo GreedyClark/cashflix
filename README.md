@@ -42,6 +42,8 @@ The interface is in Ukrainian.
 
 ![Recurring payments](docs/screenshots/payments.png)
 
+**Expenses by message.** Write `coffee 85` to the Telegram bot: it picks the category and offers buttons to change the category or account, or to cancel.
+
 **Bank imports.**
 - Monobank API: card statements arrive through a webhook. CashFlix subtracts the credit limit from the balance, turns ATM withdrawals into transfers to cash, recognizes refunds and cashback, and merges both halves of a transfer between your own cards.
 - iOS Shortcut: an Apple Pay payment from any bank lands in the budget through a personal token.
@@ -98,7 +100,7 @@ Optional settings in `.env`:
 | Variable | Needed for |
 |---|---|
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. Redirect URI: `http://127.0.0.1:8000/accounts/google/login/callback/` |
-| `TELEGRAM_BOT_TOKEN` | Telegram confirmation and reminders |
+| `TELEGRAM_BOT_TOKEN` | Telegram confirmation, reminders and expenses written as text |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web push. Generate with `python manage.py vapid_keys` |
 | `CRON_SECRET` | The job URL `/tasks/daily/<secret>/`, called hourly (NBU rates, recurring payments, reminders) |
 

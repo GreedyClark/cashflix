@@ -212,6 +212,7 @@ class Transaction(models.Model):
         RECURRING = "recurring", _("регулярний платіж")
         IMPORT = "import", _("імпорт")
         MONOBANK = "monobank", _("Monobank")
+        BOT = "bot", _("Telegram-бот")
 
     class MonthChoice(models.TextChoices):
         THIS = "this", _("За датою")
