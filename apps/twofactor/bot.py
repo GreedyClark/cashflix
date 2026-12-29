@@ -20,9 +20,9 @@ def handle(update):
     if text.startswith("/start "):
         on_start(chat["id"], message.get("from") or {}, text.split(maxsplit=1)[1])
     elif not text or text.startswith("/"):
-        from apps.integrations.bot_expense import HELP
+        from apps.integrations.bot_reports import on_command
 
-        telegram.send(chat["id"], HELP)
+        on_command(chat["id"], text)
     else:
         from apps.integrations.bot_expense import on_text
 

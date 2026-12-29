@@ -1,8 +1,6 @@
-import json
 from decimal import Decimal
 
 import pytest
-from django.urls import reverse
 from django.utils import timezone
 
 from apps.households.services import create_household, remove_member
@@ -10,59 +8,7 @@ from apps.integrations.bot_expense import Unclear, read
 from apps.integrations.models import MonobankAccount, MonobankConnection
 from apps.money.models import MerchantRule, Transaction
 from apps.recurring.models import RecurringPayment
-from apps.twofactor import telegram
 from apps.twofactor.models import SecondFactor
-
-CHAT = 555
-
-
-@pytest.fixture(autouse=True)
-def bot_token(settings):
-    settings.TELEGRAM_BOT_TOKEN = "123:abc"
-
-
-@pytest.fixture
-def outbox(monkeypatch):
-    sent = []
-
-    def fake(method, payload=None):
-        sent.append((method, payload or {}))
-        return {"message_id": 1}
-
-    monkeypatch.setattr(telegram, "call", fake)
-    return sent
-
-
-@pytest.fixture
-def linked(yura):
-    factor = SecondFactor.of(yura.user)
-    factor.telegram_chat_id = CHAT
-    factor.save()
-    return yura
-
-
-@pytest.fixture
-def bot(client, linked, outbox):
-    class Bot:
-        number = 0
-
-        def post(self, update):
-            response = client.post(
-                reverse("twofactor:telegram_webhook"), json.dumps(update), content_type="application/json",
-                headers={"X-Telegram-Bot-Api-Secret-Token": telegram.webhook_secret()},
-            )
-            assert response.status_code == 200
-            return outbox[-1][1] if outbox else {}
-
-        def say(self, text, chat=CHAT, number=None):
-            Bot.number += 1
-            chat_info = {"id": chat, "type": "private"}
-            return self.post({"message": {"message_id": number or Bot.number, "chat": chat_info, "from": {"id": chat}, "text": text}})
-
-        def press(self, data, chat=CHAT):
-            return self.post({"callback_query": {"id": "q", "data": data, "from": {"id": chat}, "message": {"message_id": 1}}})
-
-    return Bot()
 
 
 def buttons(payload):
