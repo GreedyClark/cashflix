@@ -11,6 +11,8 @@ class NotifySettings(models.Model):
     telegram = models.BooleanField(_("нагадувати в Telegram"), default=True)
     limits = models.BooleanField(_("сповіщати про ліміти"), default=True, db_default=True)
     ask_category = models.BooleanField(_("питати категорію в Telegram"), default=True, db_default=True)
+    summary = models.BooleanField(_("підсумок місяця"), default=True, db_default=True)
+    summary_sent_in = models.DateField(null=True, blank=True)
     last_sent_on = models.DateField(null=True, blank=True)
 
     class Meta:

@@ -87,7 +87,7 @@ def month_spending(household, today=None):
         household.memberships.select_related("user").annotate(
             spent=Coalesce(Sum("transactions__amount_base", filter=in_month), Decimal("0")),
             operations=Count("transactions", filter=in_month),
-        )
+        ).order_by("joined_at", "pk")
     )
     shared = household.transactions.expenses().between(period.start, period.end).filter(member__isnull=True).total_base()
     total = sum((m.spent for m in memberships), shared)

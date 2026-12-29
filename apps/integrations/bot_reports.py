@@ -1,19 +1,26 @@
-"""Answers of the Telegram bot to /month, /limits and /balance; the numbers come from the same code as the site."""
+"""Answers of the Telegram bot to its commands; the numbers come from the same code as the site."""
+from datetime import timedelta
+
 from django.core.cache import cache
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import escape
 
 from apps.budgets.models import Limit
 from apps.core.dashboard import Overview
 from apps.core.templatetags.money import money
 from apps.money.accounts import load_accounts
-from apps.money.models import Account
+from apps.money.models import Account, Transaction
+from apps.notifications.reminders import Item, payments_for
+from apps.notifications.summary import Summary
 from apps.twofactor import telegram
 
 from .bot_expense import HELP, member_of
 
 TOP_CATEGORIES = 3
 MAX_LENGTH = 4000
+MAX_PAYMENTS = 15
+LOOK_AHEAD = timedelta(days=7)
 MARKS = {Limit.State.OK: "🟢", Limit.State.WARN: "🟡", Limit.State.CRIT: "🔴"}
 KINDS = {
     Account.Kind.CARD: "Картки",
@@ -25,6 +32,8 @@ MENU = [
     {"command": "month", "description": "Витрати й залишок місяця"},
     {"command": "limits", "description": "Скільки лишилось за лімітами"},
     {"command": "balance", "description": "Гроші на рахунках"},
+    {"command": "pay", "description": "Що треба оплатити"},
+    {"command": "summary", "description": "Підсумок минулого місяця"},
     {"command": "help", "description": "Як записати витрату"},
 ]
 
@@ -99,7 +108,35 @@ def balance(household):
     return "\n".join(lines)
 
 
-REPORTS = {"month": month, "limits": limits, "balance": balance}
+def summary(household):
+    report = Summary(household, timezone.localdate())
+    return "За минулий місяць операцій немає." if report.is_empty else report.text()
+
+
+def pay(membership):
+    today = timezone.localdate()
+    until = max(membership.household.period(today).end, today + LOOK_AHEAD)
+    payments = payments_for(membership.user).filter(household=membership.household, next_date__lte=until)
+    items = [Item(payment, (payment.next_date - today).days) for payment in payments.order_by("next_date", "pk")]
+    if not items:
+        return f"До {date_format(until, 'j E')} платежів немає.", []
+    shown = items[:MAX_PAYMENTS]
+    lines = [f"<b>Платежі до {date_format(until, 'j E')}</b>", ""]
+    rows = []
+    for item in shown:
+        payment = item.payment
+        is_income = payment.type == Transaction.Type.INCOME
+        note = "" if payment.is_manual else ", запишеться сам"
+        lines.append(f"<b>{item.when}</b>: {escape(payment.title)}, {'+' if is_income else ''}{item.amount}{note}")
+        if payment.is_manual:
+            label = f"✅ {'Отримав' if is_income else 'Оплатив'}: {payment.title}"[:40]
+            rows.append([{"text": label, "callback_data": f"pay:{payment.pk}:{payment.next_date:%Y%m%d}"}])
+    if len(items) > len(shown):
+        lines += ["", f"І ще {len(items) - len(shown)} на сайті"]
+    return "\n".join(lines), rows
+
+
+REPORTS = {"month": month, "limits": limits, "balance": balance, "summary": summary}
 
 
 def shorten(text):
@@ -123,13 +160,13 @@ def offer_menu():
 
 def on_command(chat_id, text):
     name = text.split()[0].lstrip("/").partition("@")[0].lower() if text else ""
-    report = REPORTS.get(name)
-    if report is None:
+    if name != "pay" and name not in REPORTS:
         telegram.send(chat_id, HELP)
     else:
         membership = member_of(chat_id)
         if membership is None:
             telegram.send(chat_id, "Спершу підключіть мене на сторінці «Сповіщення» в CashFlix.")
             return
-        telegram.send(chat_id, shorten(report(membership.household)))
+        text, rows = pay(membership) if name == "pay" else (REPORTS[name](membership.household), None)
+        telegram.send(chat_id, shorten(text), rows=rows)
     offer_menu()
