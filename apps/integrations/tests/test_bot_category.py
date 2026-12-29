@@ -10,7 +10,8 @@ from apps.integrations import bot_category
 from apps.integrations.models import ShortcutToken
 from apps.money.ingest import ingest
 from apps.money.models import MerchantRule, Transaction
-from apps.notifications.models import NotifySettings
+from apps.notifications import push
+from apps.notifications.models import NotifySettings, PushSubscription
 from apps.recurring.models import RecurringPayment
 from apps.twofactor import telegram
 from apps.twofactor.models import SecondFactor
@@ -161,3 +162,76 @@ def test_telegram_failure_is_harmless(pay, monkeypatch):
 
     monkeypatch.setattr(telegram, "call", broken)
     assert Transaction.objects.filter(pk=pay("Barber Club").pk).exists()
+
+
+@pytest.fixture
+def pushed(yura, settings, monkeypatch):
+    settings.VAPID_PUBLIC_KEY = settings.VAPID_PRIVATE_KEY = "x"
+    PushSubscription.objects.create(user=yura.user, endpoint="https://web.push.apple.com/1", p256dh="a", auth="b")
+    sent = []
+    monkeypatch.setattr(push, "send_all", lambda user, *message: sent.append((user, *message)) or 1)
+    return sent
+
+
+def test_push_opens_the_category_page(client, pay, outbox, pushed, yura, home):
+    NotifySettings.objects.create(user=yura.user, telegram=False)
+    tx = pay("Barber Club")
+
+    assert not questions(outbox)
+    user, title, body, url = pushed[0]
+    assert (user, title) == (yura.user, "Яка це категорія?")
+    assert body.replace("\xa0", " ") == "Barber Club · 250 ₴"
+    client.force_login(yura.user)
+    page = client.get(url)
+    assert "Barber Club" in page.content.decode()
+    fun = home.categories.get(kind="expense", name="Розваги")
+    after = client.post(url, {"category": fun.pk}, follow=True)
+
+    tx.refresh_from_db()
+    assert (tx.category, tx.needs_review) == (fun, False)
+    assert "Записано: Розваги" in after.content.decode()
+    assert pay("Barber Club", "300").category == fun
+    assert len(pushed) == 1
+
+
+def test_push_for_many_operations_opens_the_list(client, pay, pushed, yura):
+    for number in range(4):
+        pay(f"Крамниця{number}", str(100 + number), ask=False)
+    bot_category.ask_waiting()
+
+    assert len(pushed) == 1 and pushed[0][1] == "Без категорії: 4"
+    client.force_login(yura.user)
+    page = client.get(pushed[0][3]).content.decode()
+    assert page.count("Крамниця") >= 4
+
+
+def test_push_is_switched_off_with_the_question(pay, pushed, yura):
+    NotifySettings.objects.create(user=yura.user, ask_category=False)
+    pay("Barber Club")
+    assert not pushed
+
+
+def test_category_page_guards(client, pay, home, mono, cash, food, yura, user):
+    tx = pay("Barber Club")
+    url = reverse("money:transaction_category", args=[tx.pk])
+    assert client.get(url).status_code == 302
+    client.force_login(yura.user)
+    income = home.categories.filter(kind="income").first()
+    for value in (income.pk, "", "abc", "99999999999999999999"):
+        client.post(url, {"category": value})
+    tx.refresh_from_db()
+    assert tx.category.name == "Інше" and tx.needs_review
+
+    client.force_login(user)
+    assert client.post(url, {"category": food.pk}).status_code in (302, 404)
+    tx.refresh_from_db()
+    assert tx.category.name == "Інше"
+
+
+def test_category_page_of_deleted_operation(client, pay, yura):
+    tx = pay("Barber Club")
+    url = reverse("money:transaction_category", args=[tx.pk])
+    tx.delete()
+    client.force_login(yura.user)
+
+    assert "вже видалили" in client.get(url, follow=True).content.decode()

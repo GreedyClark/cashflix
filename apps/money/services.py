@@ -6,7 +6,11 @@ from django.db import transaction
 from apps.budgets.months import settle_all
 from apps.households.models import Membership
 
+from .categorize import remember
 from .models import Category, MerchantRule, Transaction
+
+# titles that a bank or Apple Pay sends instead of the shop, so there is nothing to remember
+NAMELESS = ("Apple Pay", "Monobank")
 
 DEFAULT_EXPENSE_CATEGORIES = [
     ("Продукти", "shopping-cart", 1),
@@ -139,6 +143,13 @@ def merge_categories(source, target):
     source.delete()
     settle_all(household)
     return moved
+
+
+def choose_category(operation, category):
+    operation.category, operation.needs_review = category, False
+    operation.save()
+    if operation.title not in NAMELESS:
+        remember(operation)
 
 
 TRANSFER_WORDS = ("переказ", "з картки", "на картку", "від:", "поповнення", "transfer")

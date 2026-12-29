@@ -1,7 +1,8 @@
 from decimal import Decimal
 
+from django.contrib import messages
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -17,10 +18,10 @@ from .accounts import load_accounts, month_flows, rate_changes
 from .categorize import remember
 from .export import build_workbook, file_name
 from .forms import REVIEW, AccountForm, TransactionFilterForm, TransactionForm, ValuationForm
-from .models import Account
+from .models import Account, Transaction
 from .rates import RateNotFound
 from .totals import by_day
-from .services import absorb_halves, looks_like_transfer, restore, snapshot
+from .services import absorb_halves, choose_category, looks_like_transfer, restore, snapshot
 
 UNDO_KEY = "undo_transaction"
 
@@ -166,6 +167,21 @@ def transaction_month(request):
 def transaction_edit(request, pk):
     transaction = get_object_or_404(request.household.transactions.select_related("created_by"), pk=pk)
     return transaction_form(request, transaction)
+
+
+def transaction_category(request, pk):
+    operations = request.household.transactions.select_related("category", "account").exclude(type=Transaction.Type.TRANSFER)
+    operation = operations.filter(pk=pk).first()
+    if operation is None:
+        messages.info(request, _("Цю операцію вже видалили або вона стала переказом."))
+        return redirect("money:transactions")
+    categories = request.household.categories.filter(kind=operation.type, is_archived=False)
+    if request.method == "POST":
+        category = categories.filter(pk=parse_id(request.POST.get("category"))).first()
+        if category:
+            choose_category(operation, category)
+        return redirect("money:transaction_category", pk=pk)
+    return render(request, "money/transaction_category.html", {"tx": operation, "categories": categories})
 
 
 def transaction_delete(request, pk):

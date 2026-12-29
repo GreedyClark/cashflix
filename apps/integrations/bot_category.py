@@ -1,15 +1,18 @@
-"""Asks in Telegram which category a purchase from an unknown shop belongs to; the answer is remembered for the shop."""
+"""Asks which category a purchase from an unknown shop belongs to; the answer is remembered for the shop."""
 import logging
 import threading
 from collections import defaultdict
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from apps.money.categorize import FALLBACK, remember
+from apps.money.categorize import FALLBACK
 from apps.money.models import Transaction
-from apps.money.services import looks_like_transfer
+from apps.money.services import choose_category, looks_like_transfer
+from apps.notifications import push
 from apps.notifications.models import NotifySettings
 from apps.recurring.models import PaymentMatch
 from apps.twofactor import telegram
@@ -20,7 +23,6 @@ from .bot_expense import categories_for, exact, member_of
 log = logging.getLogger(__name__)
 ACTIONS = ("pick", "ask")
 SOURCES = (Transaction.Source.SHORTCUT, Transaction.Source.MONOBANK)
-NAMELESS = ("Apple Pay", "Monobank")
 FRESH = timedelta(days=1)
 MAX_QUESTIONS = 3
 waiting = threading.local()
@@ -55,22 +57,40 @@ def ask_about(operations):
     by_user = defaultdict(list)
     for tx in unknown(operations):
         by_user[tx.member.user_id].append(tx)
-    for user_id, items in by_user.items():
-        factor = SecondFactor.objects.filter(user=user_id, telegram_chat_id__isnull=False).select_related("user").first()
-        if factor is None:
+    for user in get_user_model().objects.filter(pk__in=by_user):
+        notify = NotifySettings.of(user)
+        if not notify.ask_category:
             continue
-        notify = NotifySettings.of(factor.user)
-        if not (notify.telegram and notify.ask_category):
-            continue
-        try:
-            if len(items) > MAX_QUESTIONS:
-                text = f"Без категорії: {len(items)}. Розберіть їх на сайті в «Операціях», вони мають позначку «перевірити»."
-                telegram.send(factor.telegram_chat_id, text)
-                continue
-            for tx in items:
-                telegram.send(factor.telegram_chat_id, question(tx), rows=options(tx))
-        except telegram.TelegramError:
-            pass
+        if notify.telegram:
+            ask_in_telegram(user, by_user[user.pk])
+        if push.configured():
+            ask_by_push(user, by_user[user.pk])
+
+
+def ask_in_telegram(user, items):
+    factor = SecondFactor.objects.filter(user=user, telegram_chat_id__isnull=False).first()
+    if factor is None:
+        return
+    try:
+        if len(items) > MAX_QUESTIONS:
+            text = f"Без категорії: {len(items)}. Розберіть їх на сайті в «Операціях», вони мають позначку «перевірити»."
+            telegram.send(factor.telegram_chat_id, text)
+            return
+        for tx in items:
+            telegram.send(factor.telegram_chat_id, question(tx), rows=options(tx))
+    except telegram.TelegramError:
+        pass
+
+
+def ask_by_push(user, items):
+    if len(items) > MAX_QUESTIONS:
+        url = reverse("money:transactions") + "?review=on"
+        push.send_all(user, f"Без категорії: {len(items)}", "Натисніть, щоб розібрати", url)
+        return
+    for tx in items:
+        sign = "+" if tx.type == Transaction.Type.INCOME else ""
+        body = f"{tx.title} · {sign}{exact(tx.amount, tx.currency)}"
+        push.send_all(user, "Яка це категорія?", body, reverse("money:transaction_category", args=[tx.pk]))
 
 
 def headline(tx):
@@ -112,10 +132,7 @@ def on_button(query):
     if category is None:
         telegram.answer(query["id"], "Такої категорії вже немає")
         return
-    tx.category, tx.needs_review = category, False
-    tx.save()
-    if tx.title not in NAMELESS:
-        remember(tx)
+    choose_category(tx, category)
     telegram.answer(query["id"], "Записано")
     if message_id:
         rows = [[{"text": "Змінити", "callback_data": f"ask:{tx.pk}"}]]

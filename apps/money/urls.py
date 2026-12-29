@@ -10,6 +10,7 @@ urlpatterns = [
     path("operations/month/", views.transaction_month, name="transaction_month"),
     path("operations/new/", views.transaction_create, name="transaction_create"),
     path("operations/<int:pk>/", views.transaction_edit, name="transaction_edit"),
+    path("operations/<int:pk>/category/", views.transaction_category, name="transaction_category"),
     path("operations/<int:pk>/not-duplicate/", views.transaction_not_duplicate, name="transaction_not_duplicate"),
     path("operations/<int:pk>/delete/", views.transaction_delete, name="transaction_delete"),
     path("operations/undo/", views.transaction_undo, name="transaction_undo"),

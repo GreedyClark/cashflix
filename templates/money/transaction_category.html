@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load i18n money %}
+
+{% block title %}{% translate "Категорія" %} · CashFlix{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <p class="eyebrow">{{ tx.date|date:"j E" }} · {{ tx.account.name }}</p>
+      <h1 class="page-title">{{ tx.title|default:tx.category.name }}</h1>
+    </div>
+  </div>
+
+  <div class="sec-page">
+    <section class="panel rise">
+      <div class="panel-body sec-body">
+        <div>
+          <h2 class="panel-title num">{% if tx.type == "income" %}+{% endif %}{{ tx.amount|money:tx.currency }}</h2>
+          <p class="bud-hint">
+            {% if tx.needs_review %}{% translate "Яка це категорія? Відповідь запам'ятається для цього магазину." %}
+            {% else %}{% blocktranslate with name=tx.category.name %}Записано: {{ name }}. Щоб змінити, виберіть іншу.{% endblocktranslate %}{% endif %}
+          </p>
+        </div>
+        <form method="post" class="cat-grid">
+          {% csrf_token %}
+          {% for category in categories %}
+            <button class="cat-tile tone-{{ category.color_slot }}{% if not tx.needs_review and category.pk == tx.category_id %} is-chosen{% endif %}"
+                    type="submit" name="category" value="{{ category.pk }}">
+              <span class="tx-icon tone-{{ category.color_slot }}"><c-cat-icon :category="category" /></span>
+              <span class="cat-tile-name">{{ category.name }}</span>
+            </button>
+          {% endfor %}
+        </form>
+        <a class="btn-cf" href="{% url 'money:transactions' %}">{% translate "До операцій" %}</a>
+      </div>
+    </section>
+  </div>
+{% endblock %}

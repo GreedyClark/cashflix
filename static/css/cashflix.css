@@ -2874,6 +2874,7 @@ a.bar-col:hover i {
   white-space: nowrap;
 }
 
+.cat-tile.is-chosen,
 .cat-tile:has(input:checked) {
   border-color: var(--tone);
   background: color-mix(in srgb, var(--tone) 12%, var(--surface-2));
