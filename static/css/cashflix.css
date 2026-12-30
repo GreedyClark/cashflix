@@ -6404,3 +6404,69 @@ body:has(.more-nav[open]) .fab {
   font-size: 14px;
   font-weight: 500;
 }
+
+.kpi-why summary {
+  margin-top: 4px;
+  color: var(--ink-subtle);
+  font-size: 12px;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.kpi-why summary::-webkit-details-marker {
+  display: none;
+}
+
+.kpi-left:has(.kpi-why[open]) {
+  grid-column: 1 / -1;
+}
+
+.kpi-why dl {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+.kpi-why dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kpi-why dt {
+  color: var(--ink-subtle);
+  font-weight: 400;
+}
+
+.kpi-why dd {
+  margin: 0;
+}
+
+.kpi-why .is-total {
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline);
+  font-weight: 600;
+}
+
+.kpi-why p {
+  margin: 10px 0 0;
+  color: var(--ink-subtle);
+  font-size: 12px;
+}
+
+.kpi-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-hover);
+  font: 600 16px var(--font);
+  text-align: left;
+  cursor: pointer;
+}

@@ -23,8 +23,22 @@
 <div class="kpi-grid">
   <section class="panel kpi kpi-left">
     <div class="kpi-top"><span>{% translate "Лишилось на місяць" %}</span></div>
-    <div class="kpi-value num{% if kpis.left < 0 %} bad{% endif %}">{{ kpis.left|money:currency }}</div>
-    <div class="kpi-note">{% if kpis.saved < 0 %}{% blocktranslate with amount=kpis.saved|absolute|money:currency %}дохід − витрати + взято із заощаджень {{ amount }}{% endblocktranslate %}{% elif kpis.saved %}{% blocktranslate with amount=kpis.saved|money:currency %}дохід − витрати − відкладено {{ amount }}{% endblocktranslate %}{% else %}{% translate "дохід − витрати" %}{% endif %}</div>
+    {% if kpis.has_income %}
+      <div class="kpi-value num{% if kpis.left < 0 %} bad{% endif %}">{{ kpis.left|money:currency }}</div>
+    {% else %}
+      <button class="kpi-add" type="button" hx-get="{% url 'money:transaction_create' %}?type=income" hx-target="#tx-dialog-body"><c-icon name="plus" />{% translate "Додайте дохід" %}</button>
+      <div class="kpi-note">{% translate "і побачите, скільки ще можна витратити" %}</div>
+    {% endif %}
+    <details class="kpi-why">
+      <summary>{% translate "Як пораховано" %}</summary>
+      <dl>
+        <div><dt>{% translate "Дохід" %}</dt><dd class="num">{{ kpis.earned|money:currency }}</dd></div>
+        <div><dt>{% translate "Витрати" %}</dt><dd class="num">−{{ kpis.spent|money:currency }}</dd></div>
+        {% if kpis.saved > 0 %}<div><dt>{% translate "Відкладено" %}</dt><dd class="num">−{{ kpis.saved|money:currency }}</dd></div>{% elif kpis.saved < 0 %}<div><dt>{% translate "Взято із заощаджень" %}</dt><dd class="num">+{{ kpis.saved|absolute|money:currency }}</dd></div>{% endif %}
+        <div class="is-total"><dt>{% translate "Лишилось" %}</dt><dd class="num">{{ kpis.left|money:currency }}</dd></div>
+      </dl>
+      <p>{% translate "Живі гроші: скільки зараз на картках і в готівці, разом із тим, що було до початку місяця. Капітал: ще й заощадження та інвестиції." %}</p>
+    </details>
     <div class="kpi-money">
       <span title="{% translate 'Картки й готівка' %}">{% translate "Живі гроші" %} <b class="num">{{ kpis.live|money:currency }}</b></span>
       <span title="{% translate 'Усі рахунки, заощадження й інвестиції' %}">{% translate "Капітал" %} <b class="num">{{ kpis.capital|money:currency }}</b></span>

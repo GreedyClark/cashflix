@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.budgets.models import Limit
 from apps.core.dashboard import Overview
@@ -169,3 +170,16 @@ def test_limit_of_archived_category_is_hidden(home, food):
     food.save()
 
     assert Overview(home, today=TODAY).limits() == []
+
+
+def test_left_waits_for_the_first_income(client, home, yura, mono, food, salary):
+    client.force_login(yura.user)
+    today = timezone.localdate()
+    home.transactions.create(account=mono, category=food, member=yura, amount=Decimal("85"), date=today, title="Кава")
+    html = client.get(reverse("core:home")).content.decode()
+    assert "Додайте дохід" in html and "Як пораховано" in html
+
+    home.transactions.create(type="income", account=mono, category=salary, member=yura, amount=Decimal("1000"), date=today, title="ЗП")
+    page = client.get(reverse("core:home"))
+    assert "і побачите, скільки" not in page.content.decode()
+    assert page.context["kpis"]["left"] == Decimal("915")

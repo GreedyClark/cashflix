@@ -118,12 +118,17 @@ class Overview:
     def live_money(self):
         return sum((a.converted for a in self.accounts if a.converted is not None and a.kind in LIVE), ZERO)
 
+    @cached_property
+    def has_income(self):
+        return bool(self.earned) or self.household.transactions.incomes().exists()
+
     def kpis(self):
         before = self.same_period_last_month()
         income = self.income_forecast
         savings = round((income - self.forecast_total) / income * 100) if income and self.day >= 5 else None
         return {
             "left": self.left,
+            "has_income": self.has_income,
             "saved": self.saved,
             "live": self.live_money,
             "capital": self.total_balance,

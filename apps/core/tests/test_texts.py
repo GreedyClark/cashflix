@@ -61,7 +61,7 @@ def test_money_taken_from_savings_is_said_plainly(client, home, yura, mono):
     home.transactions.create(account=jar, to_account=mono, type="transfer", amount=Decimal("500"), title="x")
     client.force_login(yura.user)
 
-    assert "взято із заощаджень 500 ₴" in " ".join(client.get("/").content.decode().split())
+    assert 'Взято із заощаджень</dt><dd class="num">+500 ₴' in " ".join(client.get("/").content.decode().split())
 
 
 def test_new_family_is_not_told_it_lacks_money(client, home, yura):
