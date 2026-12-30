@@ -2,7 +2,7 @@
 
 A family budget app for two or more people. You and your partner log expenses, income and transfers across cards, cash, savings and investments in several currencies. CashFlix tracks category limits, recurring payments and savings goals, and tells you how much money you have left for the month.
 
-Live demo: https://cashflix-m5vd.onrender.com (press **«Увійти в демо як Юра»** on the login page; the free server takes up to a minute to wake up).
+Live app: https://cashflix-m5vd.onrender.com. Sign in with Google and you get an empty budget of your own. To look around with sample data, run the project locally: one command fills it with a demo family.
 
 The interface is in Ukrainian.
 
@@ -16,7 +16,7 @@ The interface is in Ukrainian.
 
 **Family budget.** One shared budget for the whole family. You invite a partner with a one-time link that lasts 7 days. Each account, limit and operation belongs to one person or to the family, and a switch on the overview shows everyone or one member.
 
-**Overview.** The first tile shows what is left this month: income minus expenses minus money moved to savings. Below it you see live money (cards and cash), total capital, a spending forecast that counts unpaid recurring bills, limits with a pace marker, upcoming payments and short insights such as "Clothes is 63% above your usual pace".
+**Overview.** The first tile shows what is left this month: income minus expenses minus money moved to savings. A new family sees a short list of first steps until accounts, imports and limits are set up. Below the first tile you see live money (cards and cash), total capital, a spending forecast that counts unpaid recurring bills, limits with a pace marker, upcoming payments and short insights such as "Clothes is 63% above your usual pace".
 
 ![Operations](docs/screenshots/operations.png)
 
@@ -42,11 +42,17 @@ The interface is in Ukrainian.
 
 ![Recurring payments](docs/screenshots/payments.png)
 
+When a bank operation matches a bill by account, amount, date and name, CashFlix closes the bill. If only the name differs, it asks once and remembers the answer.
+
 **Expenses by message.** Write `coffee 85` to the Telegram bot: it picks the category and offers buttons to change the category or account, or to cancel. `/month`, `/limits` and `/balance` show the current numbers, `/pay` lists the coming payments, `/summary` sums up the finished month. When a card payment comes from an unknown shop, the bot or a push asks for its category and remembers the answer.
+
+| Tap the push, pick a category | Notification settings |
+|---|---|
+| <img src="docs/screenshots/mobile-category.png" width="300"> | <img src="docs/screenshots/mobile-notifications.png" width="300"> |
 
 **Bank imports.**
 - Monobank API: card statements arrive through a webhook. CashFlix subtracts the credit limit from the balance, turns ATM withdrawals into transfers to cash, recognizes refunds and cashback, and merges both halves of a transfer between your own cards.
-- iOS Shortcut: an Apple Pay payment from any bank lands in the budget through a personal token.
+- iOS Shortcut: an Apple Pay payment from any bank lands in the budget through a personal token. If the same payment also comes from Monobank within 15 minutes, the two are merged.
 
 **Security.** Google sign-in. Two-factor confirmation through Telegram or an authenticator app, with backup codes. Bank tokens and API keys stay encrypted in the database (Fernet).
 
@@ -61,7 +67,7 @@ The interface is in Ukrainian.
 - Tabler, Tabler Icons, ApexCharts
 - django-allauth (Google), pywebpush, google-genai
 - SQLite locally, PostgreSQL (Neon) in production
-- pytest-django, around 360 tests
+- pytest-django, around 750 tests
 
 The server renders the pages. Custom JavaScript is limited to a few small files for charts, the theme switch and push subscription.
 
@@ -102,7 +108,8 @@ Optional settings in `.env`:
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. Redirect URI: `http://127.0.0.1:8000/accounts/google/login/callback/` |
 | `TELEGRAM_BOT_TOKEN` | Telegram confirmation, reminders and expenses written as text |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web push. Generate with `python manage.py vapid_keys` |
-| `CRON_SECRET` | The job URL `/tasks/daily/<secret>/`, called hourly (NBU rates, recurring payments, reminders) |
+| `CRON_SECRET` | The job URL `/tasks/daily/<secret>/`, called hourly (NBU rates, recurring payments, reminders, limit alerts, month summary) |
+| `SHORTCUT_URL` | iCloud link to a ready iOS shortcut. Shows an install button on the connections page |
 
 ## Tests
 
@@ -112,4 +119,4 @@ pytest
 
 ## Deployment
 
-The demo runs on Render (free web service) with a Neon PostgreSQL database. cron-job.org calls `/tasks/daily/<CRON_SECRET>/` every hour to load exchange rates, create due recurring payments and send reminders. All secrets live in Render environment variables.
+The app runs on Render (free web service) with a Neon PostgreSQL database. cron-job.org calls `/tasks/daily/<CRON_SECRET>/` every hour during the day to load exchange rates, create due recurring payments and send reminders. It also calls `/health/` every 10 minutes, because a sleeping free service answers cron-job.org with 503 and does not wake up. All secrets live in Render environment variables.
