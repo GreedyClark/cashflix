@@ -1,0 +1,16 @@
+{% load i18n money %}
+<div class="acc-picker{% if picker.is_long %} is-long{% endif %}">
+  {% if picker.is_long %}<input class="acc-toggle" type="checkbox" id="all-{{ name }}">{% endif %}
+  {% for group in picker.groups %}
+    {% if picker.is_long %}<p class="acc-group">{{ group.title }}</p>{% endif %}
+    {% for option in group.items %}
+      <label class="pill-cf{% if option.quick %} is-quick{% endif %}">
+        <input type="radio" name="{{ name }}" value="{{ option.object.pk }}" data-currency="{{ option.object.currency }}"{% if option.checked %} checked{% endif %}>
+        <c-icon :name="option.object.icon" />{{ option.object.name }}{% if picker.is_long and not option.object.is_investment %}<span class="acc-money num">{{ option.object.balance|money:option.object.currency }}</span>{% endif %}
+      </label>
+    {% endfor %}
+  {% endfor %}
+  {% if picker.is_long %}
+    <label class="acc-all" for="all-{{ name }}"><span class="when-closed">{% blocktranslate with count=picker.count %}Усі рахунки ({{ count }}){% endblocktranslate %}</span><span class="when-open">{% translate "Згорнути" %}</span></label>
+  {% endif %}
+</div>

@@ -41,9 +41,14 @@
 {% endif %}
 
 {% if accounts %}
-  <div class="acc-grid">
-    {% for account in accounts %}<c-account-card :account="account" />{% endfor %}
-  </div>
+  {% for group in groups %}
+    <section class="acc-section">
+      <h2 class="acc-section-head">{{ group.title }}<span class="num">{{ group.total|money:currency }}</span></h2>
+      <div class="acc-grid">
+        {% for account in group.items %}<c-account-card :account="account" />{% endfor %}
+      </div>
+    </section>
+  {% endfor %}
 {% elif not archived %}
   <section class="panel">
     <c-empty icon="wallet" title="{% translate 'Рахунків ще немає' %}">{% translate "Додайте картку, готівку чи інвестицію, щоб вести облік." %}</c-empty>

@@ -1,0 +1,49 @@
+from dataclasses import dataclass, field
+
+from django.utils.translation import gettext as _
+
+from .models import Account, Transaction
+
+EVERYDAY = (Account.Kind.CARD, Account.Kind.CASH)
+RECENT_OPERATIONS = 40
+QUICK = 3
+FEW = 5
+
+
+@dataclass
+class Group:
+    title: str
+    items: list = field(default_factory=list)
+
+    @property
+    def total(self):
+        return sum(account.converted for account in self.items if account.converted is not None)
+
+
+def group_accounts(accounts, membership, get=lambda item: item):
+    """Cards and cash by person, own first; savings and investments apart from the money for every day."""
+    people = {}
+    for item in accounts:
+        account = get(item)
+        if account.kind in EVERYDAY:
+            people.setdefault(account.owner_id, []).append(item)
+    alone = membership.household.memberships.active().count() == 1
+    groups = []
+    if alone:
+        groups.append(Group(_("Картки й готівка"), [item for items in people.values() for item in items]))
+    else:
+        others = sorted((key for key in people if key not in (membership.pk, None)), key=lambda key: get(people[key][0]).owner.user.name)
+        groups.append(Group(_("Мої"), people.get(membership.pk, [])))
+        groups.append(Group(_("Спільні"), people.get(None, [])))
+        groups += [Group(get(people[key][0]).owner.user.name, people[key]) for key in others]
+    groups.append(Group(_("Заощадження й інвестиції"), [item for item in accounts if get(item).kind not in EVERYDAY]))
+    return [group for group in groups if group.items]
+
+
+def recent_accounts(household, membership, name):
+    """Accounts the person used last, in that order."""
+    operations = household.transactions.filter(member=membership)
+    if name == "to_account":
+        operations = operations.filter(type=Transaction.Type.TRANSFER)
+    used = operations.order_by("-created_at").values_list(f"{name}_id", flat=True)[:RECENT_OPERATIONS]
+    return list(dict.fromkeys(used))[:QUICK]

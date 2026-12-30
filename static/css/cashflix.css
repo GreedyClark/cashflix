@@ -6286,3 +6286,121 @@ input[type="date"]::-webkit-date-and-time-value {
 body:has(.more-nav[open]) .fab {
   display: none;
 }
+
+.acc-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.acc-group {
+  flex-basis: 100%;
+  margin: 6px 0 0;
+  color: var(--ink-subtle);
+  font-size: 12px;
+}
+
+.acc-money {
+  color: var(--ink-subtle);
+  font-size: 12px;
+}
+
+.acc-toggle {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.acc-all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 8px;
+  color: var(--accent-hover);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.acc-picker:has(.acc-toggle:focus-visible) .acc-all {
+  border-radius: 8px;
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* closed: the chosen account and the ones used last */
+.acc-picker.is-long:not(:has(.acc-toggle:checked)) .acc-group,
+.acc-picker.is-long:not(:has(.acc-toggle:checked)) .pill-cf:not(.is-quick):not(:has(input:checked)),
+.acc-picker:not(:has(.acc-toggle:checked)) .when-open,
+.acc-picker:has(.acc-toggle:checked) .when-closed {
+  display: none;
+}
+
+.tx-form:not(:has([name="to_account"]:checked)) .only-exchange,
+.tx-form:has([name="account"][data-currency="UAH"]:checked):has([name="to_account"][data-currency="UAH"]:checked) .only-exchange,
+.tx-form:has([name="account"][data-currency="USD"]:checked):has([name="to_account"][data-currency="USD"]:checked) .only-exchange,
+.tx-form:has([name="account"][data-currency="EUR"]:checked):has([name="to_account"][data-currency="EUR"]:checked) .only-exchange {
+  display: none;
+}
+
+.tx-more {
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+
+.tx-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  font-size: 14px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.tx-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.tx-more summary > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tx-more-hint {
+  color: var(--accent-hover);
+  font-size: 13px;
+}
+
+.tx-more-body {
+  display: grid;
+  gap: 16px;
+  padding: 4px 14px 14px;
+}
+
+.tx-form:not(:has([name="when"][value="today"]:checked)) .when-today,
+.tx-form:not(:has([name="when"][value="yesterday"]:checked)) .when-yesterday,
+.tx-form:not(:has([name="when"][value="other"]:checked)) .when-other {
+  display: none;
+}
+
+.acc-section {
+  margin-bottom: 22px;
+}
+
+.acc-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.acc-section-head span {
+  color: var(--ink-subtle);
+  font-size: 14px;
+  font-weight: 500;
+}

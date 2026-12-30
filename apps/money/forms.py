@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.budgets.months import can_choose, moves_by_itself, next_month_start
 from apps.budgets.periods import Period
 
+from .account_groups import FEW, QUICK, group_accounts, recent_accounts
 from .models import Account, AccountValuation, Category, Transaction
 
 MonthChoice = Transaction.MonthChoice
@@ -189,18 +190,19 @@ class TransactionForm(forms.ModelForm):
         fields = ["type", "amount", "title", "category", "account", "to_account", "to_amount", "member", "date", "note"]
         widgets = {
             "type": forms.RadioSelect,
-            "title": forms.TextInput(attrs={"placeholder": _("Наприклад, Сільпо"), "autocomplete": "off"}),
+            "title": forms.TextInput(attrs={"placeholder": _("Сільпо, таксі, зарплата"), "autocomplete": "off"}),
             "date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "note": forms.Textarea(attrs={"rows": 2, "placeholder": _("Нотатка, необов'язково")}),
         }
         error_messages = {
-            "title": {"required": _("Вкажіть назву, наприклад «Сільпо».")},
             "account": {"required": _("Оберіть рахунок.")},
         }
 
     def __init__(self, *args, household, membership, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.household = household
+        self.membership = membership
+        self.saved_category = self.instance.category.name if self.instance.category_id else ""
         self.saving_warning = False
         current = Q(pk=self.instance.category_id) if self.instance.category_id else Q(pk__in=[])
         self.fields["category"].queryset = household.categories.filter(Q(is_archived=False) | current)
@@ -242,14 +244,12 @@ class TransactionForm(forms.ModelForm):
             cleaned["category"] = None
             category = None
 
-        if cleaned.get("type") == Transaction.Type.INCOME and not cleaned.get("title"):
-            if category:
+        named_after_category = self.saved_category and cleaned.get("title") == self.saved_category
+        if (not cleaned.get("title") or named_after_category) and "title" not in self.errors:
+            if cleaned.get("type") == Transaction.Type.TRANSFER:
+                cleaned["title"] = _("Переказ")
+            elif category:
                 cleaned["title"] = category.name
-                self.errors.pop("title", None)
-            else:
-                self.add_error("category", _("Оберіть категорію або вкажіть назву."))
-        elif not cleaned.get("title") and "title" not in self.errors:
-            self.add_error("title", self.Meta.error_messages["title"]["required"])
 
         self.saving_warning = (
             cleaned.get("type") == Transaction.Type.EXPENSE
@@ -302,11 +302,31 @@ class TransactionForm(forms.ModelForm):
     def category_options(self):
         return self.pills("category")
 
-    def account_options(self):
-        return self.pills("account")
+    def account_picker(self):
+        return self.picker("account")
 
-    def to_account_options(self):
-        return self.pills("to_account")
+    def to_account_picker(self):
+        return self.picker("to_account")
+
+    def picker(self, name):
+        accounts = self.fields[name].queryset.with_balance().select_related("owner__user")
+        selected = str(self[name].value() or "")
+        options = [{"object": account, "checked": str(account.pk) == selected} for account in accounts]
+        is_long = len(options) > FEW
+        if is_long:
+            recent = recent_accounts(self.instance.household, self.membership, name)
+            recent += [option["object"].pk for option in options if option["object"].owner_id == self.membership.pk]
+            quick = list(dict.fromkeys(recent))[:QUICK]
+            for option in options:
+                option["quick"] = option["object"].pk in quick
+        groups = group_accounts(options, self.membership, get=lambda option: option["object"])
+        return {"groups": groups, "is_long": is_long, "count": len(options)}
+
+    def shown_date(self):
+        return self.cleaned_data.get("date") if self.is_bound and hasattr(self, "cleaned_data") else self.instance.date
+
+    def more_is_open(self):
+        return bool(self["note"].value() or self["is_refund"].value() or "date" in self.errors)
 
     def member_options(self):
         return self.pills("member")

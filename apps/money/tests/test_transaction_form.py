@@ -63,7 +63,7 @@ def test_errors_are_shown_in_form(yura_client, home, mono):
     assert response.status_code == 200
     html = response.content.decode()
     assert "Вкажіть суму більше нуля." in html
-    assert "Вкажіть назву" in html
+    assert "Оберіть категорію." in html
     assert not home.transactions.exists()
 
 
@@ -148,10 +148,10 @@ def test_income_without_title_uses_category(yura_client, home, mono, salary, yur
     assert home.transactions.get().title == "Зарплата"
 
 
-def test_income_without_title_and_category_asks_for_one(yura_client, home, mono):
+def test_income_without_category_asks_for_one(yura_client, home, mono):
     response = yura_client.post(reverse("money:transaction_create"), payload(type="income", account=mono.pk, title=""))
 
-    assert "Оберіть категорію або вкажіть назву." in response.content.decode()
+    assert "Оберіть категорію." in response.content.decode()
     assert not home.transactions.exists()
 
 
@@ -264,7 +264,7 @@ def test_new_operation_does_not_offer_archived_account(yura_client, mono, cash):
 
     form = yura_client.get(reverse("money:transaction_create")).context["form"]
 
-    assert [o["object"] for o in form.account_options()] == [cash]
+    assert [option["object"] for group in form.account_picker()["groups"] for option in group.items] == [cash]
 
 
 @pytest.mark.parametrize("amount", ["999999999999,99", "1000000000"])
@@ -373,3 +373,75 @@ def test_transfer_without_savings_account_offers_to_create_one(yura_client, home
 
     home.accounts.create(name="Подушка", kind="savings")
     assert link not in yura_client.get(reverse("money:transaction_create")).content.decode()
+
+
+def test_expense_and_transfer_without_title(yura_client, home, mono, cash, food):
+    yura_client.post(reverse("money:transaction_create"), payload(account=mono.pk, category=food.pk, title=""))
+    yura_client.post(reverse("money:transaction_create"), payload(type="transfer", account=mono.pk, to_account=cash.pk, title=""))
+
+    assert set(home.transactions.values_list("title", flat=True)) == {"Продукти", "Переказ"}
+    assert not home.merchant_rules.exists()
+
+
+def test_title_taken_from_category_follows_it(yura_client, home, mono, food):
+    yura_client.post(reverse("money:transaction_create"), payload(account=mono.pk, category=food.pk, title=""))
+    tx = home.transactions.get()
+    fun = home.categories.get(kind="expense", name="Розваги")
+    yura_client.post(reverse("money:transaction_edit", args=[tx.pk]), payload(account=mono.pk, category=fun.pk, title="Продукти"))
+
+    tx.refresh_from_db()
+    assert tx.title == "Розваги"
+
+
+def many_accounts(home, yura, olya):
+    names = [("Моя картка", "card", yura), ("Моя готівка", "cash", yura), ("Її картка", "card", olya), ("Спільна", "card", None)]
+    names += [("Подушка", "savings", None), ("Відпустка", "savings", olya), ("Облігації", "investment", yura)]
+    return {name: home.accounts.create(name=name, kind=kind, owner=owner) for name, kind, owner in names}
+
+
+def test_accounts_are_grouped_by_person_and_purpose(yura_client, home, yura, olya):
+    accounts = many_accounts(home, yura, olya)
+    picker = yura_client.get(reverse("money:transaction_create")).context["form"].account_picker()
+
+    shown = [(group.title, [option["object"].name for option in group.items]) for group in picker["groups"]]
+    assert shown == [
+        ("Мої", ["Моя готівка", "Моя картка"]),
+        ("Спільні", ["Спільна"]),
+        (olya.user.name, ["Її картка"]),
+        ("Заощадження й інвестиції", ["Відпустка", "Облігації", "Подушка"]),
+    ]
+    assert picker["is_long"] and picker["count"] == len(accounts)
+
+
+def test_accounts_used_last_are_shown_first(yura_client, home, yura, olya, food):
+    accounts = many_accounts(home, yura, olya)
+    for name in ("Її картка", "Спільна"):
+        home.transactions.create(
+            account=accounts[name], category=food, member=yura, amount=Decimal("1"), date=timezone.localdate(), title="x",
+        )
+    picker = yura_client.get(reverse("money:transaction_create")).context["form"].account_picker()
+
+    quick = {option["object"].name for group in picker["groups"] for option in group.items if option["quick"]}
+    assert quick == {"Спільна", "Її картка", "Моя готівка"}
+
+
+def test_few_accounts_are_not_folded(yura_client, mono, cash):
+    picker = yura_client.get(reverse("money:transaction_create")).context["form"].account_picker()
+    assert not picker["is_long"]
+    assert "Усі рахунки (" not in yura_client.get(reverse("money:transaction_create")).content.decode()
+
+
+def test_details_open_only_when_something_is_there(yura_client, home, mono, food):
+    tx = home.transactions.create(account=mono, category=food, amount=Decimal("5"), date=datetime.date(2026, 10, 14), title="x")
+    url = reverse("money:transaction_edit", args=[tx.pk])
+    page = yura_client.get(url)
+    assert not page.context["form"].more_is_open() and "14 жовтня" in page.content.decode()
+    tx.note = "чек"
+    tx.save()
+    assert yura_client.get(url).context["form"].more_is_open()
+
+
+def test_accounts_page_shows_groups_with_totals(yura_client, home, yura, olya):
+    many_accounts(home, yura, olya)
+    html = yura_client.get(reverse("money:accounts")).content.decode()
+    assert html.index("Мої") < html.index("Спільні") < html.index("Заощадження й інвестиції")

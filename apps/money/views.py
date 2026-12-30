@@ -14,6 +14,7 @@ from apps.core.params import parse_id
 from apps.goals.services import moved_to_savings
 from apps.recurring import matching
 
+from .account_groups import group_accounts
 from .accounts import load_accounts, month_flows, rate_changes
 from .categorize import remember
 from .export import build_workbook, file_name
@@ -132,7 +133,8 @@ def transaction_form(request, transaction=None, initial=None):
         except RateNotFound:
             form.add_error("amount", _("Немає курсу валюти на цю дату. Спробуйте пізніше."))
         else:
-            remember(tx)
+            if tx.category and tx.title != tx.category.name:
+                remember(tx)
             message = _("Операцію додано") if is_new else _("Зміни збережено")
             if tx.is_transfer and absorb_halves(tx):
                 message = _("Збережено як переказ і об'єднано з другою половиною")
@@ -235,6 +237,7 @@ def account_list(request):
     ]
     context = {
         "accounts": accounts,
+        "groups": group_accounts(accounts, request.membership),
         "archived": archived,
         "archived_count": household.accounts.filter(is_archived=True).count(),
         "total": total,

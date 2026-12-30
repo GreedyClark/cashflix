@@ -58,11 +58,10 @@
         <span class="amount-cur"></span>
       </label>
       {% for error in form.amount.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-      <label class="check-cf only-expense refund-check"><input type="checkbox" name="is_refund"{% if form.is_refund.value %} checked{% endif %}>{% translate "Це повернення коштів: зменшить витрати категорії" %}</label>
     </div>
 
     <div class="field-cf{% if form.title.errors %} has-error{% endif %}">
-      <label class="f-label" for="{{ form.title.id_for_label }}">{% translate "Назва" %}<span class="only-income f-optional"> · {% translate "необов'язково" %}</span></label>
+      <label class="f-label" for="{{ form.title.id_for_label }}">{% translate "Назва" %}<span class="f-optional"> · {% translate "необов'язково" %}</span></label>
       {{ form.title }}
       {% for error in form.title.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </div>
@@ -83,50 +82,26 @@
 
     <fieldset class="field-cf">
       <legend class="f-label"><span data-show="expense income">{% translate "Рахунок" %}</span><span data-show="transfer">{% translate "З рахунку" %}</span></legend>
-      <div class="pill-row">
-        {% for option in form.account_options %}
-          <label class="pill-cf">
-            <input type="radio" name="account" value="{{ option.object.pk }}" data-currency="{{ option.object.currency }}"{% if option.checked %} checked{% endif %}>
-            <c-icon :name="option.object.icon" />{{ option.object.name }}
-          </label>
-        {% endfor %}
-      </div>
+      {% include "money/_account_picker.html" with picker=form.account_picker name="account" %}
       {% for error in form.account.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </fieldset>
 
     <fieldset class="field-cf" data-show="transfer">
       <legend class="f-label">{% translate "На рахунок" %}</legend>
-      <div class="pill-row">
-        {% for option in form.to_account_options %}
-          <label class="pill-cf">
-            <input type="radio" name="to_account" value="{{ option.object.pk }}"{% if option.checked %} checked{% endif %}>
-            <c-icon :name="option.object.icon" />{{ option.object.name }}
-          </label>
-        {% endfor %}
-      </div>
+      {% include "money/_account_picker.html" with picker=form.to_account_picker name="to_account" %}
       {% if not form.has_savings %}
         <p class="field-help">{% translate "Щоб відкладати, потрібен накопичувальний рахунок." %} <button class="link-btn" type="button" hx-get="{% url 'money:account_create' %}?kind=savings" hx-target="#tx-dialog-body">{% translate "Створити" %}</button></p>
       {% endif %}
       {% for error in form.to_account.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </fieldset>
 
-    <div class="field-cf" data-show="transfer">
-      <label class="f-label" for="{{ form.to_amount.id_for_label }}">{% translate "Зараховано, якщо валюта рахунків різна" %}</label>
+    <div class="field-cf{% if not form.to_amount.value %} only-exchange{% endif %}" data-show="transfer">
+      <label class="f-label" for="{{ form.to_amount.id_for_label }}">{% translate "Скільки зараховано" %}</label>
       {{ form.to_amount }}
-      <p class="field-help">{% translate "Порожньо — порахуємо за курсом НБУ." %}</p>
+      <p class="field-help">{% translate "Якщо не вказати, порахуємо за курсом НБУ." %}</p>
       {% for error in form.to_amount.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </div>
 
-    <fieldset class="field-cf">
-      <legend class="f-label">{% translate "Дата" %}</legend>
-      <div class="pill-row">
-        {% for radio in form.when %}
-          <label class="pill-cf">{{ radio.tag }}{% if radio.data.value == "other" %}<c-icon name="calendar" />{% endif %}{{ radio.choice_label }}</label>
-        {% endfor %}
-      </div>
-      <div class="date-other">{{ form.date }}</div>
-      {% for error in form.date.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-    </fieldset>
 
     <div hx-get="{% url 'money:transaction_month' %}{% if transaction %}?transaction={{ transaction.pk }}{% endif %}"
          hx-trigger="change from:closest form" hx-include="closest form" hx-target="this">
@@ -150,9 +125,29 @@
       <p class="field-help" data-show="transfer">{% translate "Відкладене віднімається з «Лишилось на місяць» саме цієї людини, навіть якщо гроші пройшли через чужу картку." %}</p>
     </fieldset>
 
+
+    <details class="tx-more"{% if form.more_is_open %} open{% endif %}>
+      <summary>
+        <span><c-icon name="calendar" /><span class="when-today">{% translate "Сьогодні" %}</span><span class="when-yesterday">{% translate "Вчора" %}</span><span class="when-other">{% if form.shown_date %}{{ form.shown_date|date:"j E" }}{% else %}{% translate "Інша дата" %}{% endif %}</span></span>
+        <span class="tx-more-hint">{% translate "Дата, нотатка" %}<span class="only-expense">{% translate ", повернення" %}</span></span>
+      </summary>
+      <div class="tx-more-body">
+    <fieldset class="field-cf">
+      <legend class="f-label">{% translate "Дата" %}</legend>
+      <div class="pill-row">
+        {% for radio in form.when %}
+          <label class="pill-cf">{{ radio.tag }}{% if radio.data.value == "other" %}<c-icon name="calendar" />{% endif %}{{ radio.choice_label }}</label>
+        {% endfor %}
+      </div>
+      <div class="date-other">{{ form.date }}</div>
+      {% for error in form.date.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </fieldset>
     <div class="field-cf">
       {{ form.note }}
     </div>
+        <label class="check-cf only-expense refund-check"><input type="checkbox" name="is_refund"{% if form.is_refund.value %} checked{% endif %}>{% translate "Це повернення коштів: зменшить витрати категорії" %}</label>
+      </div>
+    </details>
 
     {% for error in form.non_field_errors %}<p class="field-error">{{ error }}</p>{% endfor %}
 
