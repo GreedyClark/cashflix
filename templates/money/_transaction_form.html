@@ -104,6 +104,9 @@
           </label>
         {% endfor %}
       </div>
+      {% if not form.has_savings %}
+        <p class="field-help">{% translate "Щоб відкладати, потрібен накопичувальний рахунок." %} <button class="link-btn" type="button" hx-get="{% url 'money:account_create' %}?kind=savings" hx-target="#tx-dialog-body">{% translate "Створити" %}</button></p>
+      {% endif %}
       {% for error in form.to_account.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </fieldset>
 

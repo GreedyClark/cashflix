@@ -295,6 +295,10 @@ class TransactionForm(forms.ModelForm):
         self.instance.amount = -abs(self.instance.amount) if refund else abs(self.instance.amount)
         return super().save(commit)
 
+    def has_savings(self):
+        savings = (Account.Kind.SAVINGS, Account.Kind.INVESTMENT)
+        return self.instance.household.accounts.filter(is_archived=False, kind__in=savings).exists()
+
     def category_options(self):
         return self.pills("category")
 

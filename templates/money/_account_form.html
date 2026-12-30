@@ -94,6 +94,7 @@
         <span class="investment-only"><span class="fixed-only">{% translate "Сума вкладу" %}</span><span class="market-only">{% translate "Вже вкладено до початку обліку" %}</span></span>
       </label>
       {{ form.opening_balance }}
+      <p class="field-help investment-hide">{% if account %}{% translate "Скільки було на рахунку, коли ви почали вести облік." %}{% else %}{% translate "Скільки там зараз. Зарплату, яка вже на рахунку, вдруге не записуйте, інакше вона порахується двічі." %}{% endif %}</p>
       {% for error in form.opening_balance.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </div>
   </div>

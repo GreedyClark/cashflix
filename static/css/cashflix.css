@@ -6281,3 +6281,8 @@ input[type="date"]::-webkit-date-and-time-value {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* the "add" button lies over the menu that opens above the bottom bar */
+body:has(.more-nav[open]) .fab {
+  display: none;
+}

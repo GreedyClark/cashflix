@@ -19,7 +19,7 @@
           <h2>{% translate "Шорткат на iPhone" %}</h2>
           <p class="bud-hint">{% translate "Оплата Apple Pay з будь-якого банку сама потрапляє в операції. Категорію CashFlix підбере сам." %}</p>
         </div>
-        {% if token %}<span class="conn-status on">{% translate "підключено" %}</span>{% else %}<span class="conn-status">{% translate "не підключено" %}</span>{% endif %}
+        {% if token.last_used_at %}<span class="conn-status on">{% translate "підключено" %}</span>{% elif token %}<span class="conn-status">{% translate "чекаємо першої оплати" %}</span>{% else %}<span class="conn-status">{% translate "не підключено" %}</span>{% endif %}
       </div>
 
       {% if raw_token %}

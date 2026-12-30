@@ -23,10 +23,9 @@ def cookie_name(household):
 def first_steps(household):
     """What a new family still has to set up; nothing once every step is done."""
     imports = (
-        ShortcutToken.objects.filter(membership__household=household).exists()
+        ShortcutToken.objects.filter(membership__household=household, last_used_at__isnull=False).exists()
         or MonobankAccount.objects.filter(connection__membership__household=household, account__isnull=False).exists()
     )
-    has_partner = household.memberships.active().count() > 1
     steps = [
         Step(
             _("Додайте рахунки"), _("Картки, готівка, заощадження: від них рахується, скільки у вас грошей."),
@@ -42,7 +41,7 @@ def first_steps(household):
         ),
         Step(
             _("Запросіть партнера"), _("За посиланням, спільний бюджет на двох."),
-            reverse("households:members"), has_partner or household.invitations.active().exists(),
+            reverse("households:members"), household.memberships.active().count() > 1,
         ),
     ]
     return [] if all(step.done for step in steps) else steps

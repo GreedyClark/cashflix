@@ -254,8 +254,8 @@ ACCOUNT_TONES = [1, 2, 3, 5, 7, 4, 6]
 ACCOUNTS_CHANGED = ("accountsChanged", "closeModal")
 
 
-def account_form(request, account=None):
-    form = AccountForm(request.POST or None, instance=account, household=request.household)
+def account_form(request, account=None, initial=None):
+    form = AccountForm(request.POST or None, instance=account, initial=initial, household=request.household)
     if request.method == "POST" and form.is_valid():
         form.save()
         if "kind" in form.changed_data:
@@ -266,7 +266,8 @@ def account_form(request, account=None):
 
 
 def account_create(request):
-    return account_form(request)
+    kind = request.GET.get("kind")
+    return account_form(request, initial={"kind": kind} if kind in Account.Kind.values else None)
 
 
 def account_edit(request, pk):

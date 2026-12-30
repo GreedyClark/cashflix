@@ -364,3 +364,12 @@ def test_transfer_through_another_card_counts_for_the_owner_of_money(yura_client
     assert transfer.member == yura
     assert (Overview(home, member=olya).saved, Overview(home, member=yura).saved) == (0, Decimal("500"))
     assert Overview(home).saved == Decimal("500")
+
+
+def test_transfer_without_savings_account_offers_to_create_one(yura_client, home, mono, cash):
+    link = reverse("money:account_create") + "?kind=savings"
+    assert link in yura_client.get(reverse("money:transaction_create")).content.decode()
+    assert yura_client.get(link).context["form"]["kind"].value() == "savings"
+
+    home.accounts.create(name="Подушка", kind="savings")
+    assert link not in yura_client.get(reverse("money:transaction_create")).content.decode()
