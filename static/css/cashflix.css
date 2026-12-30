@@ -3734,13 +3734,6 @@ a.bar-col:hover i {
   color: var(--ink-subtle);
 }
 
-.acc-link {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: 12px;
-}
-
 .acc-menu {
   position: relative;
   z-index: 2;
@@ -5988,6 +5981,11 @@ input[type="date"]::-webkit-date-and-time-value {
     justify-content: center;
   }
 
+  /* over the bottom bar, or it hides the last action */
+  .acc-menu[open] {
+    z-index: 62;
+  }
+
   .acc-menu[open]::before {
     content: "";
     position: fixed;
@@ -6296,7 +6294,6 @@ body:has(.more-nav[open]) .fab {
 }
 
 .bank-grid .bank-name {
-  max-width: calc(100% - 30px);
   font-size: 14px;
 }
 
@@ -6304,26 +6301,51 @@ body:has(.more-nav[open]) .fab {
   font-size: 21px;
 }
 
+/* the whole card opens its menu */
 .bank-card .acc-menu,
 .jar-card .acc-menu {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  inset: 0;
 }
 
-.bank-card .acc-menu > summary {
-  border-color: transparent;
-  background: rgba(0, 0, 0, 0.28);
-  color: inherit;
+.acc-open {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  cursor: pointer;
 }
 
-.skin-waves .acc-menu > summary {
-  background: rgba(255, 255, 255, 0.6);
+.acc-open:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+.bank-grid .bank-card {
+  transition: transform 0.12s;
+}
+
+.bank-grid .bank-card:not(:has(.acc-menu[open])):active,
+.jar-card:not(:has(.acc-menu[open])):active {
+  transform: scale(0.98);
+}
+
+.bank-grid .bank-card:hover {
+  border-color: color-mix(in srgb, #fff 45%, transparent);
 }
 
 .acc-menu .menu-pop {
   color: var(--ink);
+  text-align: left;
   text-shadow: none;
+}
+
+.acc-info b {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .acc-info {

@@ -1,12 +1,14 @@
 {% load i18n money %}
 <c-vars account />
 <details class="menu-cf acc-menu">
-  <summary class="icon-btn" aria-label="{% blocktranslate with name=account.name %}Дії: {{ name }}{% endblocktranslate %}"><c-icon name="dots" /></summary>
+  <summary class="acc-open" aria-label="{% blocktranslate with name=account.name %}Рахунок {{ name }}: дії{% endblocktranslate %}"></summary>
   <div class="menu-pop">
     <p class="acc-info">
+      <b>{{ account.name }} <span class="num">{{ account.value|money:account.currency }}</span></b>
       <span>{% if account.owner %}{{ account.owner.user.name }}{% else %}{% translate "Спільний" %}{% endif %} · {{ account.get_kind_display }}</span>
       {% if not account.is_investment %}<span class="num">+{{ account.received|money:account.currency }} −{{ account.spent|money:account.currency }} {% translate "цього місяця" %}</span>{% endif %}
     </p>
+    <a class="menu-item" href="{% url 'money:transactions' %}?account={{ account.pk }}"><c-icon name="receipt" />{% translate "Операції" %}</a>
     <button class="menu-item" type="button" hx-get="{% url 'money:account_edit' account.pk %}" hx-target="#tx-dialog-body"><c-icon name="pencil" />{% translate "Змінити" %}</button>
     {% if account.is_investment and not account.is_fixed_income %}
       <button class="menu-item" type="button" hx-get="{% url 'money:valuation_create' account.pk %}" hx-target="#tx-dialog-body"><c-icon name="chart-line" />{% translate "Оновити вартість" %}</button>

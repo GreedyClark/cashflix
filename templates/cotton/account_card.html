@@ -1,7 +1,6 @@
 {% load i18n money %}
 <c-vars account />
 <article class="{% if account.jar %}jar-card{% else %}bank-card skin-{{ account.look }}{% endif %}">
-  <a class="acc-link" href="{% url 'money:transactions' %}?account={{ account.pk }}" aria-label="{% blocktranslate with name=account.name %}Операції рахунку {{ name }}{% endblocktranslate %}"></a>
   <c-account-menu :account="account" />
   {% if account.jar %}
     <c-jar :account="account" />

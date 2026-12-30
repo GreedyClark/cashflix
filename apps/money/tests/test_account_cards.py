@@ -99,3 +99,12 @@ def test_accounts_page_queries_do_not_grow_with_jars(signed_in, home, django_ass
         home.accounts.create(name=f"Банка {number}", kind="savings")
     with django_assert_max_num_queries(30):
         signed_in.get(reverse("money:accounts"))
+
+
+def test_whole_card_opens_actions(signed_in, home, mono):
+    jar_of(home, "10")
+    html = signed_in.get(reverse("money:accounts")).content.decode()
+
+    assert html.count('class="acc-open"') == 2
+    assert f'href="{reverse("money:transactions")}?account={mono.pk}"' in html
+    assert 'aria-label="Рахунок Монобанк: дії"' in html
