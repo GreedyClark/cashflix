@@ -1,0 +1,23 @@
+{% load i18n %}
+<section class="panel steps-card" id="first-steps">
+  <div class="steps-head">
+    <div>
+      <h2 class="panel-title">{% translate "Перші кроки" %}</h2>
+      <p class="bud-hint">{% blocktranslate with total=first_steps|length %}Зроблено {{ first_steps_done }} з {{ total }}{% endblocktranslate %}</p>
+    </div>
+    <form method="post" action="{% url 'core:hide_first_steps' %}">
+      {% csrf_token %}
+      <button class="btn-cf sm" type="submit">{% translate "Сховати" %}</button>
+    </form>
+  </div>
+  <ol class="steps-list">
+    {% for step in first_steps %}
+      <li class="{% if step.done %}is-done{% endif %}">
+        <span class="steps-mark">{% if step.done %}<c-icon name="check" />{% else %}{{ forloop.counter }}{% endif %}</span>
+        <div>
+          {% if step.done %}<b>{{ step.title }}</b><span class="sr-only">{% translate "зроблено" %}</span>{% else %}<a href="{{ step.url }}"><b>{{ step.title }}</b></a><p>{{ step.text }}</p>{% endif %}
+        </div>
+      </li>
+    {% endfor %}
+  </ol>
+</section>

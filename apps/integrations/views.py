@@ -1,6 +1,7 @@
 import secrets
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -49,6 +50,11 @@ def usable_accounts(household):
     return household.accounts.filter(is_archived=False).exclude(kind=Account.Kind.INVESTMENT)
 
 
+def shortcut_link():
+    link = settings.SHORTCUT_URL
+    return link if link.startswith("https://www.icloud.com/shortcuts/") else ""
+
+
 def connections(request):
     token = ShortcutToken.objects.filter(membership=request.membership).select_related("account").first()
     form = DefaultAccountForm(request.POST or None, instance=token, household=request.household) if token else None
@@ -76,6 +82,7 @@ def connections(request):
         "token": token,
         "form": form,
         "raw_token": request.session.pop("new_shortcut_token", None),
+        "shortcut_url": shortcut_link(),
         "endpoint": request.build_absolute_uri(reverse("integrations:shortcut_api")),
         "connection": connection,
         "mono_accounts": mono_accounts,

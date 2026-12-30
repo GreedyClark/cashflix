@@ -18,6 +18,8 @@
   </div>
 </div>
 
+{% if first_steps %}{% include "core/_first_steps.html" %}{% endif %}
+
 <div class="kpi-grid">
   <section class="panel kpi kpi-left">
     <div class="kpi-top"><span>{% translate "Лишилось на місяць" %}</span></div>

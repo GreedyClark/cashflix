@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 from .daily import run_daily
 from .dashboard import Overview
 from .demo import USERS
+from .first_steps import COOKIE_AGE, cookie_name, first_steps
 from .insights import Insights
 from .params import parse_id
 
@@ -44,8 +45,21 @@ def home(request):
         "insights": Insights(overview).all(),
         "chart_data": overview.chart_data(spending, half_year, categories),
     }
+    steps = [] if cookie_name(household) in request.COOKIES else first_steps(household)
+    context["first_steps"] = steps
+    context["first_steps_done"] = sum(step.done for step in steps)
     template = "core/_overview.html" if request.headers.get("HX-Request") else "core/home.html"
     return render(request, template, context)
+
+
+@require_POST
+def hide_first_steps(request):
+    response = redirect("core:home")
+    response.set_cookie(
+        cookie_name(request.household), "hidden", max_age=COOKIE_AGE, httponly=True, samesite="Lax",
+        secure=settings.SESSION_COOKIE_SECURE,
+    )
+    return response
 
 
 @login_not_required

@@ -120,6 +120,18 @@
 
     <section class="panel conn-card">
       <h2 class="conn-subtitle">{% translate "Як налаштувати шорткат" %}</h2>
+      {% if shortcut_url %}
+        <ol class="conn-steps">
+          <li>{% if raw_token %}{% translate "Скопіюйте токен угорі сторінки." %}{% elif token %}{% translate "Знадобиться токен. Якщо старий не зберегли, натисніть «Новий токен» угорі: старий перестане працювати." %}{% else %}{% translate "Натисніть «Створити токен» угорі й скопіюйте його." %}{% endif %}</li>
+          <li>{% translate "Відкрийте цю сторінку на iPhone і встановіть команду. Коли iPhone запитає токен, вставте його." %}
+            <div class="conn-install"><a class="btn-cf primary" href="{{ shortcut_url }}" target="_blank" rel="noopener"><c-icon name="device-mobile" />{% translate "Встановити шорткат" %}</a></div>
+          </li>
+          <li>{% blocktranslate %}Відкрийте «Команди» → «Автоматизація» → «+» → <b>Гаманець</b>. Оберіть свої картки, «Запускати одразу» і команду <b>CashFlix</b>. Цей крок iPhone дозволяє зробити лише вручну.{% endblocktranslate %}</li>
+          <li>{% translate "Заплатіть карткою. Запит з'явиться вище, в «Останніх запитах з iPhone»." %}</li>
+        </ol>
+        <details class="conn-manual">
+        <summary>{% translate "Налаштувати вручну" %}</summary>
+      {% endif %}
       <ol class="conn-steps">
         <li>{% blocktranslate %}Відкрийте «Команди» → «Автоматизація» → «+» → <b>Гаманець</b>. Оберіть свої картки й «Запускати одразу».{% endblocktranslate %}</li>
         <li>{% blocktranslate %}Додайте дію <b>«Отримати вміст URL»</b>, метод <b>POST</b>, адреса:{% endblocktranslate %}
@@ -141,6 +153,7 @@
         <li>{% blocktranslate %}За бажанням: «Отримати значення словника» <code>message</code> → «Показати сповіщення». Побачите, що записалось і в яку категорію.{% endblocktranslate %}</li>
         <li>{% blocktranslate %}Першу оплату новою карткою CashFlix запише на новий рахунок з назвою картки з Гаманця. Картки Monobank пропускаються, бо їхні операції приходять напряму з банку.{% endblocktranslate %}</li>
       </ol>
+      {% if shortcut_url %}</details>{% endif %}
       {% if not request.is_secure %}<p class="field-help">{% translate "Поки сайт працює лише на вашому комп'ютері, iPhone до нього не достукається. Шорткат запрацює після деплою, а перевірити ендпоінт можна запитом із самого комп'ютера." %}</p>{% endif %}
     </section>
 
