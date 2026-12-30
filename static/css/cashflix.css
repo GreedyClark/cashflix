@@ -3734,29 +3734,6 @@ a.bar-col:hover i {
   color: var(--ink-subtle);
 }
 
-.acc-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
-}
-
-.acc-card {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  min-width: 0;
-  padding: 16px 18px;
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  background: var(--surface-1);
-  transition: border-color 0.15s;
-}
-
-.acc-card:hover {
-  border-color: var(--hairline-strong);
-}
-
 .acc-link {
   position: absolute;
   inset: 0;
@@ -3771,91 +3748,6 @@ a.bar-col:hover i {
 
 .acc-menu[open] {
   z-index: 5;
-}
-
-.acc-top {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
-}
-
-.acc-title {
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-}
-
-.acc-name,
-.acc-kind {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.acc-name {
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.acc-kind {
-  font-size: 12px;
-  color: var(--ink-tertiary);
-}
-
-.acc-top .avatar-cf.mini {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border: 0;
-  font-size: 10px;
-}
-
-.acc-shared {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--ink-tertiary);
-}
-
-.acc-shared .icon {
-  width: 14px;
-  height: 14px;
-}
-
-.acc-balance {
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
-
-.acc-sub {
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--ink-tertiary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.acc-flow {
-  display: flex;
-  gap: 12px;
-  margin-top: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--hairline);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.acc-flow-label {
-  margin-left: auto;
-  font-weight: 400;
-  color: var(--ink-tertiary);
 }
 
 .acc-archived {
@@ -3921,10 +3813,6 @@ a.bar-col:hover i {
 
 .invest-fixed .field-cf {
   min-width: 0;
-}
-
-.acc-flow > span:first-child {
-  white-space: nowrap;
 }
 
 .invest-fixed {
@@ -6287,22 +6175,338 @@ body:has(.more-nav[open]) .fab {
   display: none;
 }
 
+/* accounts as cards and jars */
+
+.bank-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, #fff 14%, transparent);
+  border-radius: 12px;
+  background: #2a2d35 center / cover no-repeat;
+  background-origin: border-box;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.skin-space,
+.account-form:has([name="skin"][value="space"]:checked) .skin-preview {
+  background-image: url("../skins/space.svg");
+}
+
+.skin-waves,
+.account-form:has([name="skin"][value="waves"]:checked) .skin-preview {
+  background-image: url("../skins/waves.svg");
+}
+
+.skin-leaves,
+.account-form:has([name="skin"][value="leaves"]:checked) .skin-preview {
+  background-image: url("../skins/leaves.svg");
+}
+
+.skin-stripes,
+.account-form:has([name="skin"][value="stripes"]:checked) .skin-preview {
+  background-image: url("../skins/stripes.svg");
+}
+
+.skin-hills,
+.account-form:has([name="skin"][value="hills"]:checked) .skin-preview {
+  background-image: url("../skins/hills.svg");
+}
+
+.skin-breeze,
+.account-form:has([name="skin"][value="breeze"]:checked) .skin-preview {
+  background-image: url("../skins/breeze.svg");
+}
+
+.skin-dunes,
+.account-form:has([name="skin"][value="dunes"]:checked) .skin-preview {
+  background-image: url("../skins/dunes.svg");
+}
+
+.skin-petals,
+.account-form:has([name="skin"][value="petals"]:checked) .skin-preview {
+  background-image: url("../skins/petals.svg");
+}
+
+.skin-waves,
+.account-form:has([name="skin"][value="waves"]:checked) .skin-preview {
+  border-color: color-mix(in srgb, #000 12%, transparent);
+  color: #16181c;
+}
+
+.bank-name {
+  position: relative;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* keeps the amount readable over a drawing */
+.bank-foot {
+  position: relative;
+  align-self: flex-start;
+  max-width: 100%;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+.skin-waves .bank-foot {
+  text-shadow: 0 0 5px #fff, 0 0 3px #fff;
+}
+
+.bank-foot b {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.bank-foot small {
+  display: block;
+  font-size: 12px;
+}
+
+.bank-chip {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 26px;
+  height: 19px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #e8c987, #b8924a);
+}
+
+.bank-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.bank-grid .bank-card {
+  min-height: 132px;
+  padding: 14px 16px;
+}
+
+.bank-grid .bank-name {
+  max-width: calc(100% - 30px);
+  font-size: 14px;
+}
+
+.bank-grid .bank-foot b {
+  font-size: 21px;
+}
+
+.bank-card .acc-menu,
+.jar-card .acc-menu {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+.bank-card .acc-menu > summary {
+  border-color: transparent;
+  background: rgba(0, 0, 0, 0.28);
+  color: inherit;
+}
+
+.skin-waves .acc-menu > summary {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.acc-menu .menu-pop {
+  color: var(--ink);
+  text-shadow: none;
+}
+
+.acc-info {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 6px 10px 8px;
+  color: var(--ink-subtle);
+  font-size: 12px;
+}
+
+.jar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px 12px;
+}
+
+.jar-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 10px 4px;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.jar-card:hover {
+  background: var(--surface-1);
+}
+
+.jar-card .jar {
+  width: 88px;
+  margin-bottom: 8px;
+}
+
+.jar-name {
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.jar-card b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.jar-card small {
+  color: var(--ink-subtle);
+  font-size: 12px;
+}
+
+.jar-air {
+  fill: var(--ink-subtle);
+  opacity: 0.12;
+}
+
+.jar-fill {
+  fill: var(--tone);
+}
+
+.jar-shade {
+  opacity: 0.13;
+}
+
+.jar-glass {
+  fill: none;
+  stroke: var(--ink-subtle);
+  stroke-width: 2;
+}
+
+.jar-light {
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-opacity: 0.45;
+  stroke-width: 4;
+}
+
+.jar-lid {
+  fill: color-mix(in srgb, var(--ink-subtle) 75%, #fff);
+}
+
+.jar-percent {
+  fill: var(--ink);
+  font-size: 19px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--surface-1);
+  stroke-width: 3px;
+  text-anchor: middle;
+}
+
 .acc-picker {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px;
+  margin: 0 -20px;
+  padding: 6px 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.acc-picker::-webkit-scrollbar {
+  display: none;
+}
+
+.acc-picker:has(.acc-toggle:checked) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: visible;
+}
+
+.pick {
+  flex: none;
+  width: 150px;
+  min-height: 90px;
+  cursor: pointer;
+}
+
+.acc-picker:has(.acc-toggle:checked) .pick {
+  width: auto;
+}
+
+.acc-picker:not(:has(.acc-toggle:checked)) .is-first {
+  order: -1;
+}
+
+.pick input,
+.skin-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pick:has(input:checked) {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+.pick:has(input:focus-visible),
+.skin-option:has(input:focus-visible) .bank-card {
+  outline: 3px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+.pick-jar {
+  position: relative;
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr);
+  align-content: center;
+  column-gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.pick-jar .jar {
+  grid-row: span 2;
+  width: 50px;
+}
+
+.pick-jar .bank-name {
+  align-self: end;
+}
+
+.pick-jar .bank-foot {
+  text-shadow: none;
+}
+
+.pick-jar .bank-foot b {
+  font-size: 14px;
 }
 
 .acc-group {
-  flex-basis: 100%;
-  margin: 6px 0 0;
+  grid-column: 1 / -1;
+  margin: 8px 0 -4px;
   color: var(--ink-subtle);
-  font-size: 12px;
-}
-
-.acc-money {
-  color: var(--ink-subtle);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .acc-toggle {
@@ -6314,25 +6518,89 @@ body:has(.more-nav[open]) .fab {
 .acc-all {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   min-height: 34px;
-  padding: 0 8px;
   color: var(--accent-hover);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
 }
 
-.acc-picker:has(.acc-toggle:focus-visible) .acc-all {
+.acc-picker:has(.acc-toggle:focus-visible) + .acc-all {
   border-radius: 8px;
   outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 /* closed: the chosen account and the ones used last */
 .acc-picker.is-long:not(:has(.acc-toggle:checked)) .acc-group,
-.acc-picker.is-long:not(:has(.acc-toggle:checked)) .pill-cf:not(.is-quick):not(:has(input:checked)),
-.acc-picker:not(:has(.acc-toggle:checked)) .when-open,
-.acc-picker:has(.acc-toggle:checked) .when-closed {
+.acc-picker.is-long:not(:has(.acc-toggle:checked)) .pick:not(.is-quick):not(:has(input:checked)),
+.acc-picker:not(:has(.acc-toggle:checked)) + .acc-all .when-open,
+.acc-picker:has(.acc-toggle:checked) + .acc-all .when-closed,
+.account-form:has([name="kind"][value="savings"]:checked) .skin-field {
   display: none;
+}
+
+.skin-preview {
+  width: min(240px, 100%);
+  height: 146px;
+  margin: 2px auto 10px;
+  padding: 16px;
+  font-size: 15px;
+}
+
+.skin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.skin-option {
+  display: grid;
+  gap: 5px;
+  color: var(--ink-subtle);
+  font-size: 12px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.skin-option .bank-card {
+  height: 62px;
+}
+
+.skin-option:has(input:checked) {
+  color: var(--ink);
+}
+
+.skin-option:has(input:checked) .bank-card {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+@media (max-width: 575px) {
+  .bank-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bank-grid .bank-card {
+    min-height: 104px;
+    padding: 11px 13px;
+  }
+
+  .bank-grid .bank-name {
+    font-size: 13px;
+  }
+
+  .bank-grid .bank-foot b {
+    font-size: 17px;
+  }
+
+  .bank-more {
+    display: none;
+  }
+
+  .jar-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .tx-form:not(:has([name="to_account"]:checked)) .only-exchange,

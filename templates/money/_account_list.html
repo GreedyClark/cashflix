@@ -5,12 +5,10 @@
     <section class="panel acc-total">
       <p class="eyebrow">{% translate "Усього на рахунках" %}</p>
       <div class="split-total num">{{ total|money:currency }}</div>
-      {% if shares %}
-        <div class="split-bar">{% for share in shares %}<i class="color-{{ share.account.tone }}" style="flex-grow: {{ share.percent }}"></i>{% endfor %}</div>
+      {% if groups %}
+        <div class="split-bar">{% for group in groups %}{% if group.percent > 0 %}<i class="color-{{ group.tone }}" style="flex-grow: {{ group.percent }}"></i>{% endif %}{% endfor %}</div>
         <ul class="split-legend">
-          {% for share in shares %}
-            <li><span class="dot color-{{ share.account.tone }}"></span><span class="split-name">{{ share.account.name }}</span><span class="num">{{ share.percent }}%</span></li>
-          {% endfor %}
+          {% for group in groups %}<li><span class="dot color-{{ group.tone }}"></span><span class="split-name">{{ group.title }}</span><span class="num">{{ group.percent }}%</span></li>{% endfor %}
         </ul>
       {% endif %}
     </section>
@@ -44,7 +42,7 @@
   {% for group in groups %}
     <section class="acc-section">
       <h2 class="acc-section-head">{{ group.title }}<span class="num">{{ group.total|money:currency }}</span></h2>
-      <div class="acc-grid">
+      <div class="{% if group.items.0.jar %}jar-grid{% else %}bank-grid{% endif %}">
         {% for account in group.items %}<c-account-card :account="account" />{% endfor %}
       </div>
     </section>

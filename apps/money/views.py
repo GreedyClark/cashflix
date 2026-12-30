@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 from apps.budgets.months import settle_all
 from apps.core.htmx import toast_response
 from apps.core.params import parse_id
+from apps.goals.jars import add_jars
 from apps.goals.services import moved_to_savings
 from apps.recurring import matching
 
@@ -21,8 +22,8 @@ from .export import build_workbook, file_name
 from .forms import REVIEW, AccountForm, TransactionFilterForm, TransactionForm, ValuationForm
 from .models import Account, Transaction
 from .rates import RateNotFound
-from .totals import by_day
 from .services import absorb_halves, choose_category, looks_like_transfer, restore, snapshot
+from .totals import by_day
 
 UNDO_KEY = "undo_transaction"
 
@@ -230,18 +231,17 @@ def account_list(request):
 
     active = accounts if not archived else []
     total = sum((a.converted for a in active if a.converted is not None), Decimal("0"))
-    shares = [
-        {"account": a, "percent": round(a.converted / total * 100) if total else 0}
-        for a in active
-        if a.converted and a.converted > 0
-    ]
+    add_jars(household, accounts)
+    groups = group_accounts(accounts, request.membership)
+    for index, group in enumerate(groups):
+        group.tone = tone_for(index)
+        group.percent = round(group.total / total * 100) if total > 0 else 0
     context = {
         "accounts": accounts,
-        "groups": group_accounts(accounts, request.membership),
+        "groups": groups,
         "archived": archived,
         "archived_count": household.accounts.filter(is_archived=True).count(),
         "total": total,
-        "shares": shares,
         "rates": rate_changes(today),
         "today": today,
     }

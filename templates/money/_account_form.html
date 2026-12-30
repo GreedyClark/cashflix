@@ -97,6 +97,16 @@
       <p class="field-help investment-hide">{% if account %}{% translate "Скільки було на рахунку, коли ви почали вести облік." %}{% else %}{% translate "Скільки там зараз. Зарплату, яка вже на рахунку, вдруге не записуйте, інакше вона порахується двічі." %}{% endif %}</p>
       {% for error in form.opening_balance.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </div>
+
+    <fieldset class="field-cf skin-field">
+      <legend class="f-label">{% translate "Скін" %}</legend>
+      <div class="skin-preview bank-card skin-{{ form.instance.look }}"><span class="bank-name">{{ form.name.value|default:"CashFlix" }}</span><i class="bank-chip"></i></div>
+      <div class="skin-grid">
+        {% for option in form.skin_options %}
+          <label class="skin-option"><input type="radio" name="skin" value="{{ option.value }}"{% if option.checked %} checked{% endif %}><span class="bank-card skin-{{ option.look }}"></span>{{ option.label }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
   </div>
 
   <div class="sheet-foot">

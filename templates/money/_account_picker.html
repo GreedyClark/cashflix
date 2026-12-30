@@ -4,13 +4,15 @@
   {% for group in picker.groups %}
     {% if picker.is_long %}<p class="acc-group">{{ group.title }}</p>{% endif %}
     {% for option in group.items %}
-      <label class="pill-cf{% if option.quick %} is-quick{% endif %}">
+      <label class="pick{% if option.object.jar %} pick-jar{% else %} bank-card skin-{{ option.object.look }}{% endif %}{% if option.quick %} is-quick{% endif %}{% if option.checked %} is-first{% endif %}">
         <input type="radio" name="{{ name }}" value="{{ option.object.pk }}" data-currency="{{ option.object.currency }}"{% if option.checked %} checked{% endif %}>
-        <c-icon :name="option.object.icon" />{{ option.object.name }}{% if picker.is_long and not option.object.is_investment %}<span class="acc-money num">{{ option.object.balance|money:option.object.currency }}</span>{% endif %}
+        {% if option.object.jar %}<c-jar :account="option.object" :name="name" />{% endif %}
+        <span class="bank-name">{{ option.object.name }}</span>
+        <span class="bank-foot">{% if option.object.is_investment %}<small>{{ option.object.get_kind_display }}</small>{% else %}<b class="num">{{ option.object.balance|money:option.object.currency }}</b>{% if not option.object.jar %}<small>{{ option.object.get_kind_display }}</small>{% endif %}{% endif %}</span>
       </label>
     {% endfor %}
   {% endfor %}
-  {% if picker.is_long %}
-    <label class="acc-all" for="all-{{ name }}"><span class="when-closed">{% blocktranslate with count=picker.count %}Усі рахунки ({{ count }}){% endblocktranslate %}</span><span class="when-open">{% translate "Згорнути" %}</span></label>
-  {% endif %}
 </div>
+{% if picker.is_long %}
+  <label class="acc-all" for="all-{{ name }}"><span class="when-closed">{% blocktranslate with count=picker.count %}Усі рахунки ({{ count }}){% endblocktranslate %}</span><span class="when-open">{% translate "Згорнути" %}</span></label>
+{% endif %}

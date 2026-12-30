@@ -408,7 +408,8 @@ def test_accounts_are_grouped_by_person_and_purpose(yura_client, home, yura, oly
         ("Мої", ["Моя готівка", "Моя картка"]),
         ("Спільні", ["Спільна"]),
         (olya.user.name, ["Її картка"]),
-        ("Заощадження й інвестиції", ["Відпустка", "Облігації", "Подушка"]),
+        ("Заощадження", ["Відпустка", "Подушка"]),
+        ("Інвестиції", ["Облігації"]),
     ]
     assert picker["is_long"] and picker["count"] == len(accounts)
 
@@ -444,4 +445,4 @@ def test_details_open_only_when_something_is_there(yura_client, home, mono, food
 def test_accounts_page_shows_groups_with_totals(yura_client, home, yura, olya):
     many_accounts(home, yura, olya)
     html = yura_client.get(reverse("money:accounts")).content.decode()
-    assert html.index("Мої") < html.index("Спільні") < html.index("Заощадження й інвестиції")
+    assert html.index("Мої<span") < html.index("Спільні<span") < html.index("Заощадження<span")

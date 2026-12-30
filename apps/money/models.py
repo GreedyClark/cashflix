@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.households.models import Currency, Household, Membership
 
 from .rates import convert_rate
+from .skins import SKINS, guess_skin
 
 CENT = Decimal("0.01")
 MONEY = {"max_digits": 14, "decimal_places": 2}
@@ -132,6 +133,7 @@ class Account(models.Model):
         help_text=_("Порожньо — спільний рахунок"),
     )
     opening_balance = models.DecimalField(_("початковий залишок"), default=Decimal("0"), **MONEY)
+    skin = models.CharField(_("скін"), max_length=12, choices=SKINS, blank=True, db_default="")
     is_archived = models.BooleanField(_("в архіві"), default=False)
     created_at = models.DateTimeField(_("створено"), auto_now_add=True)
 
@@ -152,6 +154,14 @@ class Account(models.Model):
     @property
     def icon(self):
         return self.ICONS[self.kind]
+
+    @property
+    def look(self):
+        return self.skin or guess_skin(self)
+
+    @property
+    def jar_tone(self):
+        return self.pk % 6 + 1
 
     @property
     def is_investment(self):

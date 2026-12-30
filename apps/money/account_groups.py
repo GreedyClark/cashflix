@@ -14,6 +14,7 @@ FEW = 5
 class Group:
     title: str
     items: list = field(default_factory=list)
+    percent: int = 0
 
     @property
     def total(self):
@@ -21,7 +22,7 @@ class Group:
 
 
 def group_accounts(accounts, membership, get=lambda item: item):
-    """Cards and cash by person, own first; savings and investments apart from the money for every day."""
+    """Cards and cash by person, own first; savings and investments apart."""
     people = {}
     for item in accounts:
         account = get(item)
@@ -36,7 +37,8 @@ def group_accounts(accounts, membership, get=lambda item: item):
         groups.append(Group(_("Мої"), people.get(membership.pk, [])))
         groups.append(Group(_("Спільні"), people.get(None, [])))
         groups += [Group(get(people[key][0]).owner.user.name, people[key]) for key in others]
-    groups.append(Group(_("Заощадження й інвестиції"), [item for item in accounts if get(item).kind not in EVERYDAY]))
+    groups.append(Group(_("Заощадження"), [item for item in accounts if get(item).kind == Account.Kind.SAVINGS]))
+    groups.append(Group(_("Інвестиції"), [item for item in accounts if get(item).kind == Account.Kind.INVESTMENT]))
     return [group for group in groups if group.items]
 
 

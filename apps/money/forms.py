@@ -9,9 +9,11 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.budgets.months import can_choose, moves_by_itself, next_month_start
 from apps.budgets.periods import Period
+from apps.goals.jars import add_jars
 
 from .account_groups import FEW, QUICK, group_accounts, recent_accounts
 from .models import Account, AccountValuation, Category, Transaction
+from .skins import SKINS, guess_skin
 
 MonthChoice = Transaction.MonthChoice
 REVIEW = Q(needs_review=True) | Q(duplicate_of__isnull=False) | Q(payment_match__is_confirmed=False)
@@ -309,7 +311,8 @@ class TransactionForm(forms.ModelForm):
         return self.picker("to_account")
 
     def picker(self, name):
-        accounts = self.fields[name].queryset.with_balance().select_related("owner__user")
+        accounts = list(self.fields[name].queryset.with_balance().select_related("owner__user"))
+        add_jars(self.instance.household, accounts)
         selected = str(self[name].value() or "")
         options = [{"object": account, "checked": str(account.pk) == selected} for account in accounts]
         is_long = len(options) > FEW
@@ -370,7 +373,7 @@ class AccountForm(forms.ModelForm):
         model = Account
         fields = [
             "name", "kind", "investment_type", "yield_mode", "annual_rate", "starts_on", "ends_on", "payout",
-            "currency", "owner", "opening_balance",
+            "currency", "owner", "opening_balance", "skin",
         ]
         widgets = {
             "name": forms.TextInput(attrs={"placeholder": _("Наприклад, Монобанк"), "autocomplete": "off"}),
@@ -425,6 +428,12 @@ class AccountForm(forms.ModelForm):
         if starts and ends and ends <= starts:
             self.add_error("ends_on", _("Дата закінчення має бути пізніше за початок."))
         return cleaned
+
+    def skin_options(self):
+        picked = self["skin"].value() or ""
+        return [{"value": "", "label": _("Авто"), "look": guess_skin(self.instance), "checked": not picked}] + [
+            {"value": value, "label": label, "look": value, "checked": value == picked} for value, label in SKINS
+        ]
 
     def owner_options(self):
         selected = str(self["owner"].value() or "")
