@@ -3202,7 +3202,6 @@ a.bar-col:hover i {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 16px;
-  align-items: start;
 }
 
 .overview-cols {
@@ -3422,6 +3421,66 @@ a.bar-col:hover i {
 .cat-list .tx-icon .icon {
   width: 16px;
   height: 16px;
+}
+
+.cat-more {
+  margin-top: 4px;
+}
+
+.cat-more summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 38px;
+  padding-right: 58px;
+  color: var(--accent-hover);
+  font-size: 13px;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+
+.cat-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.cat-more summary b {
+  color: var(--ink-subtle);
+  font-weight: 500;
+}
+
+.cat-more:not([open]) .when-open,
+.cat-more[open] .when-closed {
+  display: none;
+}
+
+/* the whole list takes the place of the ring, so the card stays level with the chart */
+@media (min-width: 992px) {
+  .panel-body:has(.cat-more[open]) .donut-wrap {
+    display: none;
+  }
+
+  .panel-body:has(.cat-more[open]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cat-more[open] {
+    display: contents;
+  }
+
+  .panel-body:has(.cat-more[open]) .cat-list {
+    gap: 2px;
+    margin-bottom: 2px;
+  }
+
+  .panel-body:has(.cat-more[open]) .cat-list li {
+    padding: 0;
+  }
+
+  .cat-more[open] summary {
+    order: 1;
+  }
 }
 
 .cat-change {

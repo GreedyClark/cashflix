@@ -1,0 +1,7 @@
+{% load i18n money %}
+<li>
+  <span class="tx-icon tone-{{ item.category.color_slot }}"><c-cat-icon :category="item.category" /></span>
+  <span class="cat-list-name">{{ item.category.name }}</span>
+  <span class="num">{{ item.amount|money:currency }}</span>
+  <span class="cat-change num">{% if item.change is None %}{% elif item.change > 0 %}<em class="bad">↑{{ item.change }}%</em>{% elif item.change < 0 %}<em class="good">↓{{ item.change|absolute }}%</em>{% else %}≈{% endif %}</span>
+</li>

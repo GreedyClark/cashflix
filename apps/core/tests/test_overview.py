@@ -183,3 +183,17 @@ def test_left_waits_for_the_first_income(client, home, yura, mono, food, salary)
     page = client.get(reverse("core:home"))
     assert "Записати дохід" not in page.content.decode() and "Як пораховано" in page.content.decode()
     assert page.context["kpis"]["left"] == Decimal("915")
+
+
+def test_small_categories_are_folded(client, home, yura, mono):
+    client.force_login(yura.user)
+    for number in range(8):
+        category = home.categories.create(name=f"К{number}", kind="expense")
+        home.transactions.create(account=mono, category=category, amount=Decimal(100 - number), date=timezone.localdate(), title="x")
+        if number == 6:
+            assert not client.get(reverse("core:home")).context["more_categories"]
+
+    page = client.get(reverse("core:home"))
+    assert len(page.context["categories"]) == 6
+    assert page.context["more_total"] == Decimal("187")
+    assert "Ще 2 категорії" in page.content.decode()

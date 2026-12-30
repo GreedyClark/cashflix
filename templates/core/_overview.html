@@ -183,15 +183,16 @@
           </div>
         </div>
         <ul class="cat-list">
-          {% for item in categories %}
-            <li>
-              <span class="tx-icon tone-{{ item.category.color_slot }}"><c-cat-icon :category="item.category" /></span>
-              <span class="cat-list-name">{{ item.category.name }}</span>
-              <span class="num">{{ item.amount|money:currency }}</span>
-              <span class="cat-change num">{% if item.change is None %}{% elif item.change > 0 %}<em class="bad">↑{{ item.change }}%</em>{% elif item.change < 0 %}<em class="good">↓{{ item.change|absolute }}%</em>{% else %}≈{% endif %}</span>
-            </li>
-          {% endfor %}
+          {% for item in categories %}{% include "core/_category_row.html" %}{% endfor %}
         </ul>
+        {% if more_categories %}
+          <details class="cat-more">
+            <summary><span class="when-closed">{% translate "Ще" %} {{ more_categories|length|plural:"категорія,категорії,категорій" }}</span><span class="when-open">{% translate "Згорнути" %}</span><b class="num when-closed">{{ more_total|money:currency }}</b></summary>
+            <ul class="cat-list">
+              {% for item in more_categories %}{% include "core/_category_row.html" %}{% endfor %}
+            </ul>
+          </details>
+        {% endif %}
       {% else %}
         <c-empty icon="report-money" title="{% translate 'Витрат цього місяця ще немає' %}">{% translate "Додайте першу операцію, і тут з'явиться розподіл за категоріями." %}</c-empty>
       {% endif %}

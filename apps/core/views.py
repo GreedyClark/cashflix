@@ -16,6 +16,8 @@ from .first_steps import COOKIE_AGE, cookie_name, first_steps
 from .insights import Insights
 from .params import parse_id
 
+TOP_CATEGORIES = 6
+
 
 def home(request):
     household = request.household
@@ -25,6 +27,9 @@ def home(request):
     spending = overview.spending()
     half_year = overview.half_year()
     categories = overview.categories()
+    # one hidden row would take as much room as the button that hides it
+    top = TOP_CATEGORIES if len(categories) > TOP_CATEGORIES + 1 else len(categories)
+    more = categories[top:]
     context = {
         "member": member,
         "members": household.memberships.active().select_related("user"),
@@ -35,7 +40,9 @@ def home(request):
         "kpis": overview.kpis(),
         "spending": spending,
         "half_year": half_year,
-        "categories": categories,
+        "categories": categories[:top],
+        "more_categories": more,
+        "more_total": sum(item["amount"] for item in more),
         "limits": overview.limits(),
         "pace": overview.pace(),
         "recent": overview.recent(),
