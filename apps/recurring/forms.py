@@ -7,6 +7,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.params import parse_id
 from apps.households.models import Currency
+from apps.money.account_groups import account_picker, recent_accounts
 from apps.money.forms import AmountField, default_account, format_amount
 from apps.money.models import Account, Transaction
 from apps.money.rates import RateNotFound
@@ -44,6 +45,7 @@ class PaymentForm(forms.ModelForm):
     def __init__(self, *args, household, membership=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.instance.household = household
+        self.membership = membership
         current = Q(pk=self.instance.category_id) if self.instance.category_id else Q(pk__in=[])
         self.fields["category"].queryset = household.categories.filter(Q(is_archived=False) | current)
         self.fields["account"].queryset = household.accounts.filter(is_archived=False).exclude(kind=Account.Kind.INVESTMENT)
@@ -88,8 +90,9 @@ class PaymentForm(forms.ModelForm):
         selected = str(self[name].value() or "")
         return [{"object": obj, "checked": str(obj.pk) == selected} for obj in self.fields[name].queryset]
 
-    def account_options(self):
-        return self.options("account")
+    def account_picker(self):
+        household = self.instance.household
+        return account_picker(self["account"], household, self.membership, recent_accounts(household, self.membership, "account"))
 
     def category_options(self):
         return self.options("category")

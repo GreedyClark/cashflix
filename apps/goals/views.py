@@ -39,7 +39,7 @@ def goal_list(request):
 
 
 def goal_form(request, goal=None):
-    form = GoalForm(request.POST or None, instance=goal, household=request.household)
+    form = GoalForm(request.POST or None, instance=goal, household=request.household, membership=request.membership)
     if request.method == "POST" and form.is_valid():
         form.save()
         message = _("Ціль додано") if goal is None else _("Зміни збережено")

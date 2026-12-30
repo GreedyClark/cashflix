@@ -108,3 +108,39 @@ def test_whole_card_opens_actions(signed_in, home, mono):
     assert html.count('class="acc-open"') == 2
     assert f'href="{reverse("money:transactions")}?account={mono.pk}"' in html
     assert 'aria-label="Рахунок Монобанк: дії"' in html
+
+
+def test_payment_form_shows_cards(signed_in, home, mono):
+    html = signed_in.get(reverse("recurring:payment_create")).content.decode()
+    assert re.search(rf'name="account" value="{mono.pk}" data-currency="UAH" checked', html)
+    assert "bank-card" in html
+
+
+def test_goal_form_opens_with_free_savings(signed_in, home, mono, yura):
+    for number in range(4):
+        home.accounts.create(name=f"Картка {number}", kind="card", owner=yura)
+    taken = home.accounts.create(name="Зайнята", kind="savings")
+    free = home.accounts.create(name="Вільна", kind="savings")
+    Goal.objects.create(household=home, name="Ремонт", target_amount=100, account=taken)
+    form = signed_in.get(reverse("goals:goal_create")).context["form"]
+    picker = form.account_picker()
+    quick = [option["object"] for group in picker["groups"] for option in group.items if option["quick"]]
+
+    assert picker["is_long"]
+    assert free in quick
+    assert taken not in quick
+
+
+def test_contribution_offers_cards_and_plain_record(signed_in, home, mono):
+    goal = Goal.objects.create(household=home, name="Відпустка", target_amount=100)
+    html = signed_in.get(reverse("goals:contribution_create", args=[goal.pk])).content.decode()
+    assert f'name="source" value="{mono.pk}"' in html
+    assert 'name="source" value=""' in html
+    assert "Лише записати" in html
+
+
+def test_contribution_from_chosen_card(signed_in, home, mono):
+    goal = Goal.objects.create(household=home, name="Відпустка", target_amount=100)
+    url = reverse("goals:contribution_create", args=[goal.pk])
+    signed_in.post(url, {"direction": "in", "amount": "50", "date": "2026-10-14", "source": mono.pk, "member": ""})
+    assert home.transactions.get(type="transfer").account == mono

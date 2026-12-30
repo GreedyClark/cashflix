@@ -2,6 +2,8 @@ from dataclasses import dataclass, field
 
 from django.utils.translation import gettext as _
 
+from apps.goals.jars import add_jars
+
 from .models import Account, Transaction
 
 EVERYDAY = (Account.Kind.CARD, Account.Kind.CASH)
@@ -49,3 +51,20 @@ def recent_accounts(household, membership, name):
         operations = operations.filter(type=Transaction.Type.TRANSFER)
     used = operations.order_by("-created_at").values_list(f"{name}_id", flat=True)[:RECENT_OPERATIONS]
     return list(dict.fromkeys(used))[:QUICK]
+
+
+def account_picker(bound_field, household, membership, quick):
+    """Accounts of a form field as cards and jars; a long list opens with the quick ones."""
+    accounts = list(bound_field.field.queryset.with_balance().select_related("owner__user"))
+    add_jars(household, accounts)
+    selected = str(bound_field.value() or "")
+    options = [{"object": account, "checked": str(account.pk) == selected} for account in accounts]
+    is_long = len(options) > FEW
+    if is_long:
+        available = [account.pk for account in accounts]
+        mine = [account.pk for account in accounts if account.owner_id == membership.pk]
+        shown = [pk for pk in dict.fromkeys([*quick, *mine, *available]) if pk in available][:QUICK]
+        for option in options:
+            option["quick"] = option["object"].pk in shown
+    groups = group_accounts(options, membership, get=lambda option: option["object"])
+    return {"groups": groups, "is_long": is_long, "count": len(options)}

@@ -9,9 +9,8 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.budgets.months import can_choose, moves_by_itself, next_month_start
 from apps.budgets.periods import Period
-from apps.goals.jars import add_jars
 
-from .account_groups import FEW, QUICK, group_accounts, recent_accounts
+from .account_groups import account_picker, recent_accounts
 from .models import Account, AccountValuation, Category, Transaction
 from .skins import SKINS, guess_skin
 
@@ -311,19 +310,8 @@ class TransactionForm(forms.ModelForm):
         return self.picker("to_account")
 
     def picker(self, name):
-        accounts = list(self.fields[name].queryset.with_balance().select_related("owner__user"))
-        add_jars(self.instance.household, accounts)
-        selected = str(self[name].value() or "")
-        options = [{"object": account, "checked": str(account.pk) == selected} for account in accounts]
-        is_long = len(options) > FEW
-        if is_long:
-            recent = recent_accounts(self.instance.household, self.membership, name)
-            recent += [option["object"].pk for option in options if option["object"].owner_id == self.membership.pk]
-            quick = list(dict.fromkeys(recent))[:QUICK]
-            for option in options:
-                option["quick"] = option["object"].pk in quick
-        groups = group_accounts(options, self.membership, get=lambda option: option["object"])
-        return {"groups": groups, "is_long": is_long, "count": len(options)}
+        household = self.instance.household
+        return account_picker(self[name], household, self.membership, recent_accounts(household, self.membership, name))
 
     def shown_date(self):
         return self.cleaned_data.get("date") if self.is_bound and hasattr(self, "cleaned_data") else self.instance.date

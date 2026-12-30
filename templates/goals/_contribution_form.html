@@ -22,14 +22,12 @@
 
     <fieldset class="field-cf{% if form.source.errors %} has-error{% endif %}">
       <legend class="f-label"><span class="only-in">{% translate "З якого рахунку" %}</span><span class="only-out">{% translate "На який рахунок" %}</span></legend>
-      <div class="pill-row">
-        {% for option in form.source_options %}
-          <label class="pill-cf"><input type="radio" name="source" value="{{ option.object.pk }}"{% if option.checked %} checked{% endif %}><c-icon :name="option.object.icon" />{{ option.object.name }}</label>
-        {% endfor %}
-        {% if not goal.tracks_account %}
+      {% include "money/_account_picker.html" with picker=form.source_picker name="source" %}
+      {% if not goal.tracks_account %}
+        <div class="pill-row">
           <label class="pill-cf"><input type="radio" name="source" value=""{% if not form.source.value %} checked{% endif %}>{% translate "Лише записати" %}</label>
-        {% endif %}
-      </div>
+        </div>
+      {% endif %}
       {% for error in form.source.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
       <p class="field-help">
         {% if goal.tracks_account %}

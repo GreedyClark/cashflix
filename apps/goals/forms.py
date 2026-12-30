@@ -5,6 +5,7 @@ from django.db import transaction as db_transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.money.account_groups import account_picker, recent_accounts
 from apps.money.category_forms import COLORS
 from apps.money.forms import AmountField, format_amount
 from apps.money.icon_catalog import CATALOG
@@ -35,9 +36,10 @@ class GoalForm(forms.ModelForm):
         widgets = {"deadline": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
         error_messages = {"name": {"required": _("Вкажіть назву цілі.")}}
 
-    def __init__(self, *args, household, **kwargs):
+    def __init__(self, *args, household, membership, **kwargs):
         super().__init__(*args, **kwargs)
         self.household = household
+        self.membership = membership
         self.instance.household = household
         current = self.instance.account_id
         accounts = household.accounts.filter(is_archived=False) | household.accounts.filter(pk=current or 0)
@@ -57,9 +59,11 @@ class GoalForm(forms.ModelForm):
         selected = str(self["color_slot"].value() or "")
         return [{"slot": slot, "checked": str(slot) == selected} for slot in COLORS]
 
-    def account_options(self):
-        selected = str(self["account"].value() or "")
-        return [{"object": a, "checked": str(a.pk) == selected} for a in self.fields["account"].queryset]
+    def account_picker(self):
+        savings = self.fields["account"].queryset.filter(kind=Account.Kind.SAVINGS)
+        taken = self.household.goals.filter(is_archived=False, account__isnull=False).values("account")
+        free = savings.exclude(pk__in=taken).values_list("pk", flat=True)
+        return account_picker(self["account"], self.household, self.membership, free)
 
     def clean_name(self):
         return " ".join(self.cleaned_data["name"].split())
@@ -126,6 +130,7 @@ class ContributionForm(forms.Form):
     def __init__(self, *args, goal, membership=None, contribution=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.goal = goal
+        self.membership = membership
         self.contribution = contribution
         self.currency = contribution.in_currency if contribution else goal.currency
         household = goal.household
@@ -162,9 +167,9 @@ class ContributionForm(forms.Form):
         selected = str(self["member"].value() or "")
         return [{"object": m, "checked": str(m.pk) == selected} for m in self.fields["member"].queryset]
 
-    def source_options(self):
-        selected = str(self["source"].value() or "")
-        return [{"object": a, "checked": str(a.pk) == selected} for a in self.fields["source"].queryset]
+    def source_picker(self):
+        household = self.goal.household
+        return account_picker(self["source"], household, self.membership, recent_accounts(household, self.membership, "account"))
 
     def clean(self):
         cleaned = super().clean()

@@ -49,14 +49,7 @@
 
     <fieldset class="field-cf account-only{% if form.account.errors %} has-error{% endif %}">
       <legend class="f-label">{% translate "Рахунок" %}</legend>
-      <div class="pill-row">
-        {% for option in form.account_options %}
-          <label class="pill-cf">
-            <input type="radio" name="account" value="{{ option.object.pk }}" data-currency="{{ option.object.currency }}"{% if option.checked %} checked{% endif %}>
-            <c-icon :name="option.object.icon" />{{ option.object.name }}
-          </label>
-        {% endfor %}
-      </div>
+      {% include "money/_account_picker.html" with picker=form.account_picker name="account" %}
       {% for error in form.account.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </fieldset>
 

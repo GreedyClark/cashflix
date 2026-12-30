@@ -6449,6 +6449,13 @@ body:has(.more-nav[open]) .fab {
   scrollbar-width: none;
 }
 
+@media (max-width: 767px) {
+  .acc-picker {
+    margin: 0 -16px;
+    padding: 6px 16px;
+  }
+}
+
 .acc-picker::-webkit-scrollbar {
   display: none;
 }
@@ -6471,6 +6478,11 @@ body:has(.more-nav[open]) .fab {
 }
 
 .acc-picker:not(:has(.acc-toggle:checked)) .is-first {
+  order: -2;
+}
+
+/* a goal is usually counted by a savings account */
+.goal-form .acc-picker:not(:has(.acc-toggle:checked)) .pick-jar:not(.is-first) {
   order: -1;
 }
 
