@@ -14,6 +14,8 @@ class Step:
     text: str
     url: str
     done: bool
+    form: str = ""
+    is_optional: bool = False
 
 
 def cookie_name(household):
@@ -32,8 +34,8 @@ def first_steps(household):
             reverse("money:accounts"), household.accounts.filter(is_archived=False).exists(),
         ),
         Step(
-            _("Підключіть Apple Pay або Monobank"), _("Оплати карткою записуватимуться самі."),
-            reverse("integrations:connections"), imports,
+            _("Запишіть першу витрату"), _("Сума й категорія, решта за бажанням."),
+            reverse("money:transactions"), household.transactions.expenses().exists(), form=reverse("money:transaction_create"),
         ),
         Step(
             _("Поставте ліміти"), _("CashFlix попередить, коли витрачено 80%."),
@@ -43,5 +45,9 @@ def first_steps(household):
             _("Запросіть партнера"), _("За посиланням, спільний бюджет на двох."),
             reverse("households:members"), household.memberships.active().count() > 1,
         ),
+        Step(
+            _("Підключіть Monobank або Apple Pay"), _("Оплати карткою записуватимуться самі."),
+            reverse("integrations:connections"), imports, is_optional=True,
+        ),
     ]
-    return [] if all(step.done for step in steps) else steps
+    return [] if all(step.done or step.is_optional for step in steps) else steps

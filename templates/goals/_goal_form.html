@@ -30,6 +30,7 @@
       <label class="f-label" for="{{ form.deadline.id_for_label }}">{% translate "До коли, необов'язково" %}</label>
       {{ form.deadline }}
       <p class="field-help">{% translate "З датою CashFlix сам порахує, скільки відкладати щомісяця." %}</p>
+      {% for error in form.deadline.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </div>
 
     <div class="field-cf{% if form.monthly_amount.errors %} has-error{% endif %}">

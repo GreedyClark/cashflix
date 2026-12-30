@@ -177,9 +177,9 @@ def test_left_waits_for_the_first_income(client, home, yura, mono, food, salary)
     today = timezone.localdate()
     home.transactions.create(account=mono, category=food, member=yura, amount=Decimal("85"), date=today, title="Кава")
     html = client.get(reverse("core:home")).content.decode()
-    assert "Додайте дохід" in html and "Як пораховано" in html
+    assert "Записати дохід" in html and "Лишилось на місяць" not in html
 
     home.transactions.create(type="income", account=mono, category=salary, member=yura, amount=Decimal("1000"), date=today, title="ЗП")
     page = client.get(reverse("core:home"))
-    assert "і побачите, скільки" not in page.content.decode()
+    assert "Записати дохід" not in page.content.decode() and "Як пораховано" in page.content.decode()
     assert page.context["kpis"]["left"] == Decimal("915")

@@ -5412,6 +5412,15 @@ select option {
   color: transparent;
 }
 
+.found-label {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.steps-list .f-optional {
+  white-space: nowrap;
+}
+
 .f-optional {
   color: var(--ink-subtle);
   font-weight: 400;
@@ -6150,6 +6159,14 @@ input[type="date"]::-webkit-date-and-time-value {
 
 .conn-install {
   margin-top: 8px;
+}
+
+.conn-guide > summary {
+  cursor: pointer;
+}
+
+.conn-guide[open] > summary {
+  margin-bottom: 10px;
 }
 
 .conn-manual summary {

@@ -209,7 +209,11 @@ document.querySelectorAll("[data-push]").forEach(function (box) {
     pushState(box, subscription ? "on" : "off");
   });
 
-  box.querySelector("[data-push-enable]").addEventListener("click", function () {
+  var enable = box.querySelector("[data-push-enable]");
+  if (!enable) {
+    return;
+  }
+  enable.addEventListener("click", function () {
     pushState(box, "busy");
     Notification.requestPermission().then(function (permission) {
       if (permission !== "granted") {

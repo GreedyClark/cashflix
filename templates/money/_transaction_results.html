@@ -2,6 +2,9 @@
 {% with currency=request.household.base_currency %}
 <section class="panel pulse">
   <div class="pulse-summary">
+    {% if searching %}
+      <p class="found-label">{% translate "За весь час" %}: {{ found|plural:"операція,операції,операцій" }}</p>
+    {% else %}
     <nav class="month-nav" aria-label="{% translate 'Місяць' %}">
       <a class="icon-btn" href="{% querystring month=previous_month day=None %}" aria-label="{% translate 'Попередній місяць' %}"><c-icon name="chevron-left" /></a>
       <span class="month-label">{{ period.label }}</span>
@@ -11,6 +14,7 @@
         <span class="icon-btn disabled" aria-hidden="true"><c-icon name="chevron-right" /></span>
       {% endif %}
     </nav>
+    {% endif %}
     <div class="pulse-total num">{{ spent|money:currency }}</div>
     <p class="pulse-sub">
       {% if selected_day %}{% blocktranslate with day=selected_day|date:"j E" %}витрачено {{ day }}{% endblocktranslate %}{% else %}{% translate "витрачено" %}{% endif %}
@@ -19,6 +23,7 @@
     </p>
   </div>
 
+  {% if not searching %}
   <div class="pulse-chart">
     <div class="pulse-bars{% if selected_day %} has-selection{% endif %}">
       {% for bar in bars %}
@@ -33,6 +38,7 @@
     </div>
     <div class="pulse-axis num">{% for bar in axis %}<span>{{ bar.day }}</span>{% endfor %}</div>
   </div>
+  {% endif %}
 </section>
 
 {% if days %}
@@ -55,13 +61,14 @@
       </section>
     {% endfor %}
   </div>
+  {% if found > found_limit %}<p class="field-help">{% blocktranslate %}Показано {{ found_limit }} найновіших. Уточніть пошук, щоб побачити старіші.{% endblocktranslate %}</p>{% endif %}
 {% else %}
   <section class="panel">
     {% if is_filtered %}
       <div class="empty">
         <span class="empty-icon"><c-icon name="search" /></span>
         <p class="empty-title">{% translate "Нічого не знайдено" %}</p>
-        <p class="empty-text">{% translate "Спробуйте інші фільтри або інший місяць." %}</p>
+        <p class="empty-text">{% if searching %}{% translate "Шукали за весь час у назвах, нотатках і сумах." %}{% else %}{% translate "Спробуйте інші фільтри або інший місяць." %}{% endif %}</p>
         <div class="empty-action"><a class="btn-cf" href="{% url 'money:transactions' %}?month={{ period.key }}">{% translate "Скинути фільтри" %}</a></div>
       </div>
     {% elif has_any %}

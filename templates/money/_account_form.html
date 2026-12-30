@@ -1,6 +1,6 @@
 {% load i18n %}
 <form class="tx-form account-form" novalidate
-      hx-post="{% if account %}{% url 'money:account_edit' account.pk %}{% else %}{% url 'money:account_create' %}{% endif %}"
+      hx-post="{% if account %}{% url 'money:account_edit' account.pk %}{% else %}{% url 'money:account_create' %}{% if then_operation %}?then=operation{% endif %}{% endif %}"
       hx-target="#tx-dialog-body" hx-disabled-elt="find button[type=submit]" hx-disinherit="hx-disabled-elt">
   {% csrf_token %}
   <div class="sheet-head">
@@ -88,13 +88,21 @@
       </div>
     </fieldset>
 
-    <div class="field-cf{% if form.opening_balance.errors %} has-error{% endif %}">
+    {% if account %}
+      <div class="field-cf investment-hide{% if form.balance_now.errors %} has-error{% endif %}">
+        <label class="f-label" for="{{ form.balance_now.id_for_label }}">{% translate "Скільки там зараз" %}</label>
+        {{ form.balance_now }}{{ form.balance_shown }}
+        <p class="field-help">{% translate "Якщо сума не збігається з банком чи гаманцем, впишіть справжню. Операцій це не додасть, на витрати й доходи не вплине." %}</p>
+        {% for error in form.balance_now.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+    {% endif %}
+    <div class="field-cf{% if account %} investment-only{% endif %}{% if form.opening_balance.errors %} has-error{% endif %}">
       <label class="f-label" for="{{ form.opening_balance.id_for_label }}">
-        <span class="investment-hide">{% translate "Залишок на початку обліку" %}</span>
+        <span class="investment-hide">{% translate "Скільки там зараз" %}</span>
         <span class="investment-only"><span class="fixed-only">{% translate "Сума вкладу" %}</span><span class="market-only">{% translate "Вже вкладено до початку обліку" %}</span></span>
       </label>
       {{ form.opening_balance }}
-      <p class="field-help investment-hide">{% if account %}{% translate "Скільки було на рахунку, коли ви почали вести облік." %}{% else %}{% translate "Скільки там зараз. Зарплату, яка вже на рахунку, вдруге не записуйте, інакше вона порахується двічі." %}{% endif %}</p>
+      <p class="field-help investment-hide">{% translate "Зарплату, яка вже на рахунку, вдруге не записуйте, інакше вона порахується двічі." %}</p>
       {% for error in form.opening_balance.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
     </div>
 

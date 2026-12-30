@@ -56,9 +56,10 @@ def test_goal_date_is_genitive(client, home, yura):
     assert f"щоб встигнути до січня {timezone.localdate().year + 1}" in client.get("/").content.decode()
 
 
-def test_money_taken_from_savings_is_said_plainly(client, home, yura, mono):
+def test_money_taken_from_savings_is_said_plainly(client, home, yura, mono, salary):
     jar = home.accounts.create(name="Банка", kind="savings", opening_balance=Decimal("900"))
     home.transactions.create(account=jar, to_account=mono, type="transfer", amount=Decimal("500"), title="x")
+    home.transactions.create(account=mono, category=salary, type="income", amount=Decimal("1"), title="x", date=datetime.date(2020, 1, 1))
     client.force_login(yura.user)
 
     assert 'Взято із заощаджень</dt><dd class="num">+500 ₴' in " ".join(client.get("/").content.decode().split())

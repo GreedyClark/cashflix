@@ -34,6 +34,8 @@ def day_label(value):
         return _("Сьогодні")
     if value == today - datetime.timedelta(days=1):
         return _("Вчора")
+    if value.year != today.year:
+        return dateformat.format(value, "j E Y")
     return f"{dateformat.format(value, 'j E')}, {dateformat.format(value, 'l').lower()}"
 
 

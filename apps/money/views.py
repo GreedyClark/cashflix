@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 
 from django.contrib import messages
@@ -26,6 +27,7 @@ from .services import absorb_halves, choose_category, looks_like_transfer, resto
 from .totals import by_day
 
 UNDO_KEY = "undo_transaction"
+FOUND_LIMIT = 100
 
 
 def daily_bars(period, spent_by_day, selected):
@@ -54,16 +56,17 @@ def transaction_list(request):
     form = TransactionFilterForm(data, household=household)
     form.is_valid()
     period = form.period
-    selected_day = form.selected_day()
+    searching = bool(form.cleaned_data.get("q"))
+    selected_day = None if searching else form.selected_day()
 
     base = household.transactions.select_related("category", "account", "to_account", "member__user", "payment_match")
     month_transactions = form.filter(base, by_day=False)
     transactions = form.filter(base)
 
-    spent_by_day = by_day(month_transactions.expenses())
+    spent_by_day = {} if searching else by_day(month_transactions.expenses())
 
     days = []
-    for tx in transactions:
+    for tx in transactions[:FOUND_LIMIT] if searching else transactions:
         if not days or days[-1]["date"] != tx.date:
             days.append({"date": tx.date, "spent": Decimal("0"), "items": []})
         days[-1]["items"].append(tx)
@@ -78,6 +81,9 @@ def transaction_list(request):
     context = {
         "form": form,
         "days": days,
+        "searching": searching,
+        "found": transactions.count() if searching else 0,
+        "found_limit": FOUND_LIMIT,
         "period": period,
         "selected_day": selected_day,
         "bars": bars,
@@ -257,15 +263,26 @@ ACCOUNT_TONES = [1, 2, 3, 5, 7, 4, 6]
 ACCOUNTS_CHANGED = ("accountsChanged", "closeModal")
 
 
+def first_operation(request, account):
+    """The account was only needed to add an operation, so go on with that form."""
+    form = TransactionForm(initial={"account": account.pk}, household=request.household, membership=request.membership)
+    response = render(request, "money/_transaction_form.html", {"form": form})
+    response["HX-Trigger"] = json.dumps({"accountsChanged": True})
+    return response
+
+
 def account_form(request, account=None, initial=None):
+    then_operation = request.GET.get("then") == "operation"
     form = AccountForm(request.POST or None, instance=account, initial=initial, household=request.household)
     if request.method == "POST" and form.is_valid():
         form.save()
         if "kind" in form.changed_data:
             settle_all(request.household)
+        if account is None and then_operation:
+            return first_operation(request, form.instance)
         message = _("Рахунок додано") if account is None else _("Зміни збережено")
         return toast_response(request, message, events=ACCOUNTS_CHANGED)
-    return render(request, "money/_account_form.html", {"form": form, "account": account})
+    return render(request, "money/_account_form.html", {"form": form, "account": account, "then_operation": then_operation})
 
 
 def account_create(request):

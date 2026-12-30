@@ -9,7 +9,7 @@
       <span class="empty-icon"><c-icon name="credit-card" /></span>
       <p class="empty-title">{% translate "Спершу додайте рахунок" %}</p>
       <p class="empty-text">{% translate "Це може бути картка або готівка. З нього списуватимуться витрати." %}</p>
-      <div class="empty-action"><button class="btn-cf primary" type="button" hx-get="{% url 'money:account_create' %}" hx-target="#tx-dialog-body"><c-icon name="plus" />{% translate "Додати рахунок" %}</button></div>
+      <div class="empty-action"><button class="btn-cf primary" type="button" hx-get="{% url 'money:account_create' %}?then=operation" hx-target="#tx-dialog-body"><c-icon name="plus" />{% translate "Додати рахунок" %}</button></div>
     </div>
   </div>
 </div>

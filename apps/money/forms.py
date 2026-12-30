@@ -10,7 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.budgets.months import can_choose, moves_by_itself, next_month_start
 from apps.budgets.periods import Period
 
-from .account_groups import account_picker, recent_accounts
+from .account_groups import EVERYDAY, account_picker, recent_accounts
 from .models import Account, AccountValuation, Category, Transaction
 from .skins import SKINS, guess_skin
 
@@ -33,6 +33,7 @@ class AmountField(forms.DecimalField):
             kwargs["max_value"] = MAX_AMOUNT
             too_big = {"max_value": _("Завелика сума, найбільше 999 999 999,99.")}
             kwargs["error_messages"] = {**too_big, **kwargs.get("error_messages", {})}
+        kwargs["error_messages"] = {"required": _("Вкажіть суму."), **kwargs.get("error_messages", {})}
         kwargs.setdefault("max_digits", 14)
         kwargs.setdefault("decimal_places", 2)
         kwargs.setdefault("localize", True)
@@ -61,7 +62,7 @@ class TransactionFilterForm(forms.Form):
     q = forms.CharField(
         required=False,
         max_length=100,
-        widget=forms.TextInput(attrs={"placeholder": _("Пошук за назвою"), "autocomplete": "off", "type": "search"}),
+        widget=forms.TextInput(attrs={"placeholder": _("Назва або сума, за весь час"), "autocomplete": "off", "type": "search"}),
     )
     type = forms.ChoiceField(required=False, choices=TYPE_CHOICES, widget=forms.RadioSelect)
     category = forms.TypedChoiceField(required=False, coerce=int, empty_value=None)
@@ -92,9 +93,9 @@ class TransactionFilterForm(forms.Form):
     def filter(self, queryset, by_day=True):
         data = self.cleaned_data
         day = self.selected_day() if by_day else None
-        if day:
+        if day and not data.get("q"):
             queryset = queryset.filter(budget_date=day)
-        elif not data.get("review"):
+        elif not data.get("review") and not data.get("q"):
             queryset = queryset.between(self.period.start, self.period.end)
 
         if data.get("q"):
@@ -120,6 +121,9 @@ class TransactionFilterForm(forms.Form):
         query = Q()
         for variant in {text, text.lower(), text.capitalize()}:
             query |= Q(title__icontains=variant) | Q(note__icontains=variant)
+        number = re.sub(r"\s", "", text).replace(",", ".")
+        if re.fullmatch(r"[0-9]{1,9}(\.[0-9]{1,2})?", number):
+            query |= Q(amount__in=(Decimal(number), -Decimal(number)))
         return query
 
     def menus(self):
@@ -226,7 +230,7 @@ class TransactionForm(forms.ModelForm):
                 self.initial["to_amount"] = ""
         else:
             self.initial.setdefault("member", membership)
-            self.initial.setdefault("account", default_account(household, membership))
+            self.initial.setdefault("account", last_used_account(household, membership) or default_account(household, membership))
             self.initial["when"] = "today"
 
     def clean(self):
@@ -343,6 +347,18 @@ def format_amount(value):
     return text.replace(".", ",")
 
 
+def last_used_account(household, membership):
+    """The card or cash the person chose last when adding an operation by hand."""
+    if membership is None:
+        return None
+    operations = household.transactions.filter(
+        created_by=membership.user_id, source=Transaction.Source.MANUAL, account__is_archived=False,
+        account__kind__in=EVERYDAY,
+    )
+    last = operations.exclude(type=Transaction.Type.TRANSFER).select_related("account").order_by("-created_at").first()
+    return last.account if last else None
+
+
 def default_account(household, membership):
     accounts = household.accounts.filter(is_archived=False)
     cards = accounts.filter(kind=Account.Kind.CARD)
@@ -354,6 +370,8 @@ class AccountForm(forms.ModelForm):
     FIXED_FIELDS = ["annual_rate", "starts_on", "ends_on", "payout"]
 
     opening_balance = AmountField(label=_("Початковий залишок"), required=False)
+    balance_now = AmountField(label=_("Скільки там зараз"), required=False)
+    balance_shown = AmountField(required=False, widget=forms.HiddenInput)
     annual_rate = AmountField(label=_("Ставка"), required=False, min_value=Decimal("0.01"), max_value=Decimal("100"))
     owner = forms.ModelChoiceField(queryset=None, required=False, empty_label=None)
 
@@ -387,6 +405,8 @@ class AccountForm(forms.ModelForm):
         self.initial.setdefault("payout", self.instance.payout or Account.Payout.END)
         if self.instance.pk:
             self.initial["opening_balance"] = format_amount(self.instance.opening_balance)
+            now = format_amount(Account.objects.with_balance().get(pk=self.instance.pk).balance)
+            self.initial["balance_now"] = self.initial["balance_shown"] = now
             if self.instance.annual_rate:
                 self.initial["annual_rate"] = format_amount(self.instance.annual_rate)
             if self.instance.transactions.exists() or self.instance.incoming_transfers.exists():
@@ -397,8 +417,20 @@ class AccountForm(forms.ModelForm):
     def clean_opening_balance(self):
         return self.cleaned_data["opening_balance"] or Decimal("0")
 
+    def correct_balance(self, cleaned):
+        # the difference goes to the opening balance, so an operation that came meanwhile is not lost
+        shown, now = cleaned.get("balance_shown"), cleaned.get("balance_now")
+        if shown is None or "balance_now" in self.errors:
+            return
+        if now is None:
+            self.add_error("balance_now", _("Вкажіть суму, хоча б 0."))
+            return
+        cleaned["opening_balance"] = self.instance.opening_balance + now - shown
+
     def clean(self):
         cleaned = super().clean()
+        if self.instance.pk and cleaned.get("kind") != Account.Kind.INVESTMENT:
+            self.correct_balance(cleaned)
         if cleaned.get("kind") != Account.Kind.INVESTMENT:
             cleaned["investment_type"] = ""
             cleaned["yield_mode"] = ""

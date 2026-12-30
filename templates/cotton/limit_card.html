@@ -15,7 +15,7 @@
     {% elif limit.member %}
       <span class="avatar-cf mini color-{{ limit.member.color_slot }}" title="{{ limit.member.user.name }}">{{ limit.member.user.initial }}</span>
     {% else %}
-      <span class="acc-shared"><c-icon name="users" />{% translate "спільний" %}</span>
+      <span class="lim-chip"><c-icon name="users" />{% translate "спільний" %}</span>
     {% endif %}
     <details class="menu-cf acc-menu">
       <summary class="icon-btn" aria-label="{% translate 'Дії' %}"><c-icon name="dots" /></summary>

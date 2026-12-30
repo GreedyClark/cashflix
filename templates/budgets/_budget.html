@@ -50,7 +50,7 @@
         <span class="bud-hint">{% blocktranslate with percent=summary.percent pace=summary.pace %}{{ percent }}% ліміту · {{ pace }}% місяця{% endblocktranslate %}</span>
       </div>
       <div>
-        <p class="eyebrow">{% if summary.left >= 0 %}{% translate "Лишилось" %}{% else %}{% translate "Перевищено" %}{% endif %}</p>
+        <p class="eyebrow">{% if summary.left >= 0 %}{% translate "Лишилось у лімітах" %}{% else %}{% translate "Перевищено" %}{% endif %}</p>
         <div class="bud-value num {% if summary.left >= 0 %}good{% else %}bad{% endif %}">{{ summary.left|absolute|money:currency }}</div>
         {% if summary.per_day %}
           <span class="bud-hint">{% blocktranslate with amount=summary.per_day|money:currency days=summary.days_left %}≈ {{ amount }} на день · ще {{ days }} дн.{% endblocktranslate %}</span>

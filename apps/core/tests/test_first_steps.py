@@ -22,23 +22,30 @@ def done(household):
 
 
 def test_steps_are_ticked_one_by_one(client, newcomer, user, django_user_model):
-    assert done(newcomer) == [False] * 4
+    assert done(newcomer) == [False] * 5
     page = client.get(reverse("core:home")).content.decode()
-    assert "Перші кроки" in page and "Зроблено 0 з 4" in page
+    assert "Перші кроки" in page and "Зроблено 0 з 4" in page and "за бажанням" in page
 
-    newcomer.accounts.create(name="Готівка", kind="cash")
-    token, _raw = ShortcutToken.issue(newcomer.memberships.get())
-    assert done(newcomer) == [True, False, False, False]
-    token.last_used_at = timezone.now()
-    token.save()
-    assert done(newcomer) == [True, True, False, False]
-    Limit.objects.create(household=newcomer, category=newcomer.categories.filter(kind="expense").first(), amount=Decimal("100"))
+    account = newcomer.accounts.create(name="Готівка", kind="cash")
+    assert done(newcomer) == [True, False, False, False, False]
+    food = newcomer.categories.filter(kind="expense").first()
+    newcomer.transactions.create(account=account, category=food, amount=Decimal("85"), title="Кава", date=timezone.localdate())
+    assert done(newcomer) == [True, True, False, False, False]
+    Limit.objects.create(household=newcomer, category=food, amount=Decimal("100"))
     create_invitation(newcomer, user)
-    assert done(newcomer) == [True, True, True, False]
+    assert done(newcomer) == [True, True, True, False, False]
     newcomer.memberships.create(user=django_user_model.objects.create_user(email="second@example.com", password="x"))
 
     assert first_steps(newcomer) == []
     assert "Перші кроки" not in client.get(reverse("core:home")).content.decode()
+
+
+def test_connection_is_ticked_after_first_payment(newcomer):
+    token, _raw = ShortcutToken.issue(newcomer.memberships.get())
+    assert not done(newcomer)[-1]
+    token.last_used_at = timezone.now()
+    token.save()
+    assert done(newcomer)[-1]
 
 
 def test_links_open(client, newcomer):

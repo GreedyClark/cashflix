@@ -12,6 +12,91 @@
   </div>
 
   <div class="conn-page">
+    <section class="panel conn-card" id="monobank">
+      <div class="conn-head">
+        <span class="tx-icon tone-0"><c-icon name="credit-card" /></span>
+        <div>
+          <h2>{% translate "Monobank" %}</h2>
+          <p class="bud-hint">{% if not connection %}{% translate "Операції з карток і банок записуватимуться самі, разом із категорією." %}{% else %}{% translate "Виписка з карток і банок Monobank разом із кодом категорії від банку. Рахунок, підключений до Monobank, шорткат більше не записує, щоб не було дублів." %}{% endif %}</p>
+        </div>
+        {% if connection %}<span class="conn-status on">{{ connection.client_name|default:_("підключено") }}</span>{% else %}<span class="conn-status">{% translate "не підключено" %}</span>{% endif %}
+      </div>
+
+      {% if connection %}
+        <form class="mono-links" method="post" action="{% url 'integrations:monobank_links' %}">
+          {% csrf_token %}
+          {% for item in mono_accounts %}
+            <div class="mono-row">
+              <span class="mono-name">
+                <c-icon name="{% if item.is_jar %}pig-money{% else %}credit-card{% endif %}" />{{ item.title }}
+                {% if item.account and item.synced_until %}<span class="bud-hint">{% blocktranslate with date=item.synced_until|date:"j E, H:i" %}оновлено {{ date }}{% endblocktranslate %}</span>{% endif %}
+                {% if item.credit_limit %}<span class="bud-hint">{% blocktranslate with amount=item.credit_limit|money:item.currency %}кредитний ліміт {{ amount }} не рахується як ваші гроші{% endblocktranslate %}</span>{% endif %}
+              </span>
+              <div class="pill-row mono-choices" role="radiogroup" aria-label="{% blocktranslate with name=item.title %}Рахунок для {{ name }}{% endblocktranslate %}">
+                <label class="pill-cf"><input type="radio" name="link_{{ item.pk }}" value=""{% if not item.account_id %} checked{% endif %}>{% translate "Не записувати" %}</label>
+                {% for account in item.choices %}
+                  <label class="pill-cf"><input type="radio" name="link_{{ item.pk }}" value="{{ account.pk }}"{% if item.account_id == account.pk %} checked{% endif %}><c-icon :name="account.icon" />{{ account.name }}</label>
+                {% endfor %}
+                <label class="pill-cf pill-new"><input type="radio" name="link_{{ item.pk }}" value="new"><c-icon name="plus" />{% blocktranslate with name=item.suggested_name %}Створити «{{ name }}»{% endblocktranslate %}</label>
+              </div>
+              {% if item.account %}
+                <button class="btn-cf sm" type="submit" form="sync-{{ item.pk }}"><c-icon name="repeat" />{% translate "Оновити" %}</button>
+              {% else %}
+                <span></span>
+              {% endif %}
+            </div>
+          {% empty %}
+            <p class="panel-text">{% translate "Карток у гривні, доларах чи євро не знайшлося." %}</p>
+          {% endfor %}
+          {% if mono_accounts %}
+            <div class="conn-actions"><button class="btn-cf primary" type="submit">{% translate "Зберегти прив'язку" %}</button></div>
+          {% endif %}
+        </form>
+        {% for item in mono_accounts %}
+          {% if item.account %}<form id="sync-{{ item.pk }}" method="post" action="{% url 'integrations:monobank_sync' item.pk %}">{% csrf_token %}</form>{% endif %}
+        {% endfor %}
+        <p class="field-help">{% translate "Перший раз підтягуються операції за 7 днів. Monobank дозволяє один запит на хвилину, тож картки оновлюйте по черзі. Перекази між вашими картками стануть переказами, а не витратою й доходом." %}</p>
+        <div class="conn-actions">
+          <form method="post" action="{% url 'integrations:monobank_webhook_toggle' %}">
+            {% csrf_token %}
+            {% if connection.webhook_secret %}
+              <button class="btn-cf" type="submit"><c-icon name="bolt" />{% translate "Вимкнути миттєві операції" %}</button>
+            {% else %}
+              <button class="btn-cf primary" type="submit"><c-icon name="bolt" />{% translate "Увімкнути миттєві операції" %}</button>
+            {% endif %}
+          </form>
+          <form method="post" action="{% url 'integrations:monobank_refresh' %}">
+            {% csrf_token %}
+            <button class="btn-cf" type="submit"><c-icon name="repeat" />{% translate "Оновити список карток" %}</button>
+          </form>
+          <form method="post" action="{% url 'integrations:monobank_disconnect' %}">
+            {% csrf_token %}
+            <button class="btn-cf ghost-danger" type="submit"><c-icon name="trash" />{% translate "Відключити" %}</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="mono-guide">
+          <div class="mono-guide-head">
+            <span class="mono-guide-num">1</span>
+            <div>
+              <b>{% translate "Отримайте токен у Monobank" %}</b>
+              <p class="bud-hint">{% translate "Відкрийте сайт банку, відскануйте QR-код застосунком Monobank і скопіюйте токен." %}</p>
+            </div>
+          </div>
+          <a class="btn-cf mono-guide-link" href="https://api.monobank.ua/" target="_blank" rel="noopener"><c-icon name="link" />{% translate "Відкрити api.monobank.ua" %}</a>
+          <p class="mono-guide-note"><c-icon name="lock" />{% translate "Токен дає лише перегляд виписки, переказувати гроші з ним не можна. У CashFlix він зберігається зашифрованим." %}</p>
+        </div>
+        <form class="conn-form" method="post" action="{% url 'integrations:monobank_connect' %}">
+          {% csrf_token %}
+          <label class="f-label mono-step" for="mono-token"><span class="mono-guide-num">2</span>{% translate "Вставте токен сюди" %}</label>
+          <div class="conn-row">
+            <input type="password" name="mono_token" id="mono-token" autocomplete="off" placeholder="{% translate 'Вставте токен' %}">
+            <button class="btn-cf primary" type="submit">{% translate "Підключити" %}</button>
+          </div>
+        </form>
+      {% endif %}
+    </section>
+
     <section class="panel conn-card">
       <div class="conn-head">
         <span class="tx-icon tone-1"><c-icon name="device-mobile" /></span>
@@ -119,7 +204,8 @@
     {% endif %}
 
     <section class="panel conn-card">
-      <h2 class="conn-subtitle">{% translate "Як налаштувати шорткат" %}</h2>
+      <details class="conn-guide"{% if raw_token %} open{% endif %}>
+      <summary class="conn-subtitle">{% translate "Як налаштувати шорткат" %}</summary>
       {% if shortcut_url %}
         <ol class="conn-steps">
           <li>{% if raw_token %}{% translate "Скопіюйте токен угорі сторінки." %}{% elif token %}{% translate "Знадобиться токен. Якщо старий не зберегли, натисніть «Новий токен» угорі: старий перестане працювати." %}{% else %}{% translate "Натисніть «Створити токен» угорі й скопіюйте його." %}{% endif %}</li>
@@ -155,91 +241,7 @@
       </ol>
       {% if shortcut_url %}</details>{% endif %}
       {% if not request.is_secure %}<p class="field-help">{% translate "Поки сайт працює лише на вашому комп'ютері, iPhone до нього не достукається. Шорткат запрацює після деплою, а перевірити ендпоінт можна запитом із самого комп'ютера." %}</p>{% endif %}
-    </section>
-
-    <section class="panel conn-card" id="monobank">
-      <div class="conn-head">
-        <span class="tx-icon tone-0"><c-icon name="credit-card" /></span>
-        <div>
-          <h2>{% translate "Monobank" %}</h2>
-          <p class="bud-hint">{% translate "Виписка з карток і банок Monobank разом із кодом категорії від банку. Рахунок, підключений до Monobank, шорткат більше не записує, щоб не було дублів." %}</p>
-        </div>
-        {% if connection %}<span class="conn-status on">{{ connection.client_name|default:_("підключено") }}</span>{% else %}<span class="conn-status">{% translate "не підключено" %}</span>{% endif %}
-      </div>
-
-      {% if connection %}
-        <form class="mono-links" method="post" action="{% url 'integrations:monobank_links' %}">
-          {% csrf_token %}
-          {% for item in mono_accounts %}
-            <div class="mono-row">
-              <span class="mono-name">
-                <c-icon name="{% if item.is_jar %}pig-money{% else %}credit-card{% endif %}" />{{ item.title }}
-                {% if item.account and item.synced_until %}<span class="bud-hint">{% blocktranslate with date=item.synced_until|date:"j E, H:i" %}оновлено {{ date }}{% endblocktranslate %}</span>{% endif %}
-                {% if item.credit_limit %}<span class="bud-hint">{% blocktranslate with amount=item.credit_limit|money:item.currency %}кредитний ліміт {{ amount }} не рахується як ваші гроші{% endblocktranslate %}</span>{% endif %}
-              </span>
-              <div class="pill-row mono-choices" role="radiogroup" aria-label="{% blocktranslate with name=item.title %}Рахунок для {{ name }}{% endblocktranslate %}">
-                <label class="pill-cf"><input type="radio" name="link_{{ item.pk }}" value=""{% if not item.account_id %} checked{% endif %}>{% translate "Не записувати" %}</label>
-                {% for account in item.choices %}
-                  <label class="pill-cf"><input type="radio" name="link_{{ item.pk }}" value="{{ account.pk }}"{% if item.account_id == account.pk %} checked{% endif %}><c-icon :name="account.icon" />{{ account.name }}</label>
-                {% endfor %}
-                <label class="pill-cf pill-new"><input type="radio" name="link_{{ item.pk }}" value="new"><c-icon name="plus" />{% blocktranslate with name=item.suggested_name %}Створити «{{ name }}»{% endblocktranslate %}</label>
-              </div>
-              {% if item.account %}
-                <button class="btn-cf sm" type="submit" form="sync-{{ item.pk }}"><c-icon name="repeat" />{% translate "Оновити" %}</button>
-              {% else %}
-                <span></span>
-              {% endif %}
-            </div>
-          {% empty %}
-            <p class="panel-text">{% translate "Карток у гривні, доларах чи євро не знайшлося." %}</p>
-          {% endfor %}
-          {% if mono_accounts %}
-            <div class="conn-actions"><button class="btn-cf primary" type="submit">{% translate "Зберегти прив'язку" %}</button></div>
-          {% endif %}
-        </form>
-        {% for item in mono_accounts %}
-          {% if item.account %}<form id="sync-{{ item.pk }}" method="post" action="{% url 'integrations:monobank_sync' item.pk %}">{% csrf_token %}</form>{% endif %}
-        {% endfor %}
-        <p class="field-help">{% translate "Перший раз підтягуються операції за 7 днів. Monobank дозволяє один запит на хвилину, тож картки оновлюйте по черзі. Перекази між вашими картками стануть переказами, а не витратою й доходом." %}</p>
-        <div class="conn-actions">
-          <form method="post" action="{% url 'integrations:monobank_webhook_toggle' %}">
-            {% csrf_token %}
-            {% if connection.webhook_secret %}
-              <button class="btn-cf" type="submit"><c-icon name="bolt" />{% translate "Вимкнути миттєві операції" %}</button>
-            {% else %}
-              <button class="btn-cf primary" type="submit"><c-icon name="bolt" />{% translate "Увімкнути миттєві операції" %}</button>
-            {% endif %}
-          </form>
-          <form method="post" action="{% url 'integrations:monobank_refresh' %}">
-            {% csrf_token %}
-            <button class="btn-cf" type="submit"><c-icon name="repeat" />{% translate "Оновити список карток" %}</button>
-          </form>
-          <form method="post" action="{% url 'integrations:monobank_disconnect' %}">
-            {% csrf_token %}
-            <button class="btn-cf ghost-danger" type="submit"><c-icon name="trash" />{% translate "Відключити" %}</button>
-          </form>
-        </div>
-      {% else %}
-        <div class="mono-guide">
-          <div class="mono-guide-head">
-            <span class="mono-guide-num">1</span>
-            <div>
-              <b>{% translate "Отримайте токен у Monobank" %}</b>
-              <p class="bud-hint">{% translate "Відкрийте сайт банку, відскануйте QR-код застосунком Monobank і скопіюйте токен." %}</p>
-            </div>
-          </div>
-          <a class="btn-cf mono-guide-link" href="https://api.monobank.ua/" target="_blank" rel="noopener"><c-icon name="link" />{% translate "Відкрити api.monobank.ua" %}</a>
-          <p class="mono-guide-note"><c-icon name="lock" />{% translate "Токен дає лише перегляд виписки, переказувати гроші з ним не можна. У CashFlix він зберігається зашифрованим." %}</p>
-        </div>
-        <form class="conn-form" method="post" action="{% url 'integrations:monobank_connect' %}">
-          {% csrf_token %}
-          <label class="f-label mono-step" for="mono-token"><span class="mono-guide-num">2</span>{% translate "Вставте токен сюди" %}</label>
-          <div class="conn-row">
-            <input type="password" name="mono_token" id="mono-token" autocomplete="off" placeholder="{% translate 'Вставте токен' %}">
-            <button class="btn-cf primary" type="submit">{% translate "Підключити" %}</button>
-          </div>
-        </form>
-      {% endif %}
+      </details>
     </section>
   </div>
 {% endblock %}

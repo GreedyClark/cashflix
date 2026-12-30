@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.money.account_groups import account_picker, recent_accounts
 from apps.money.category_forms import COLORS
-from apps.money.forms import AmountField, format_amount
+from apps.money.forms import AmountField, format_amount, last_used_account
 from apps.money.icon_catalog import CATALOG
 
 from apps.households.models import Currency
@@ -67,6 +67,12 @@ class GoalForm(forms.ModelForm):
 
     def clean_name(self):
         return " ".join(self.cleaned_data["name"].split())
+
+    def clean_deadline(self):
+        deadline = self.cleaned_data["deadline"]
+        if deadline and "deadline" in self.changed_data and deadline < timezone.localdate():
+            raise forms.ValidationError(_("Ця дата вже минула."))
+        return deadline
 
     def clean_icon(self):
         icon = self.cleaned_data["icon"]
@@ -144,7 +150,8 @@ class ContributionForm(forms.Form):
         self.initial.setdefault("date", timezone.localdate())
         if membership:
             self.initial.setdefault("member", membership.pk)
-            mine = live.filter(owner=membership, kind=Account.Kind.CARD).first()
+            last = last_used_account(household, membership)
+            mine = last if last in live else live.filter(owner=membership, kind=Account.Kind.CARD).first()
             if mine or goal.tracks_account:
                 self.initial.setdefault("source", (mine or live.first()).pk if (mine or live.first()) else None)
 

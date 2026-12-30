@@ -3,7 +3,7 @@
   <div class="steps-head">
     <div>
       <h2 class="panel-title">{% translate "Перші кроки" %}</h2>
-      <p class="bud-hint">{% blocktranslate with total=first_steps|length %}Зроблено {{ first_steps_done }} з {{ total }}{% endblocktranslate %}</p>
+      <p class="bud-hint">{% blocktranslate with total=first_steps_total %}Зроблено {{ first_steps_done }} з {{ total }}{% endblocktranslate %}</p>
     </div>
     <form method="post" action="{% url 'core:hide_first_steps' %}">
       {% csrf_token %}
@@ -13,9 +13,9 @@
   <ol class="steps-list">
     {% for step in first_steps %}
       <li class="{% if step.done %}is-done{% endif %}">
-        <span class="steps-mark">{% if step.done %}<c-icon name="check" />{% else %}{{ forloop.counter }}{% endif %}</span>
+        <span class="steps-mark">{% if step.done %}<c-icon name="check" />{% elif step.is_optional %}+{% else %}{{ forloop.counter }}{% endif %}</span>
         <div>
-          {% if step.done %}<b>{{ step.title }}</b><span class="sr-only">{% translate "зроблено" %}</span>{% else %}<a href="{{ step.url }}"><b>{{ step.title }}</b></a><p>{{ step.text }}</p>{% endif %}
+          {% if step.done %}<b>{{ step.title }}</b><span class="sr-only">{% translate "зроблено" %}</span>{% else %}<a href="{{ step.url }}"{% if step.form %} hx-get="{{ step.form }}" hx-target="#tx-dialog-body"{% endif %}><b>{{ step.title }}</b></a>{% if step.is_optional %} <span class="f-optional">· {% translate "за бажанням" %}</span>{% endif %}<p>{{ step.text }}</p>{% endif %}
         </div>
       </li>
     {% endfor %}

@@ -47,7 +47,9 @@ def home(request):
     }
     steps = [] if cookie_name(household) in request.COOKIES else first_steps(household)
     context["first_steps"] = steps
-    context["first_steps_done"] = sum(step.done for step in steps)
+    required = [step for step in steps if not step.is_optional]
+    context["first_steps_total"] = len(required)
+    context["first_steps_done"] = sum(step.done for step in required)
     template = "core/_overview.html" if request.headers.get("HX-Request") else "core/home.html"
     return render(request, template, context)
 

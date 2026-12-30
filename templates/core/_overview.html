@@ -22,13 +22,16 @@
 
 <div class="kpi-grid">
   <section class="panel kpi kpi-left">
-    <div class="kpi-top"><span>{% translate "Лишилось на місяць" %}</span></div>
+    <div class="kpi-top"><span>{% if kpis.has_income %}{% translate "Лишилось на місяць" %}{% else %}{% translate "Живі гроші" %}{% endif %}</span></div>
     {% if kpis.has_income %}
       <div class="kpi-value num{% if kpis.left < 0 %} bad{% endif %}">{{ kpis.left|money:currency }}</div>
     {% else %}
-      <button class="kpi-add" type="button" hx-get="{% url 'money:transaction_create' %}?type=income" hx-target="#tx-dialog-body"><c-icon name="plus" />{% translate "Додайте дохід" %}</button>
-      <div class="kpi-note">{% translate "і побачите, скільки ще можна витратити" %}</div>
+      <div class="kpi-value num{% if kpis.live < 0 %} bad{% endif %}">{{ kpis.live|money:currency }}</div>
+      <div class="kpi-note">{% translate "зараз на картках і в готівці" %}</div>
+      <button class="kpi-add" type="button" hx-get="{% url 'money:transaction_create' %}?type=income" hx-target="#tx-dialog-body">{% translate "Записати дохід" %}</button>
+      <div class="kpi-note">{% translate "Коли прийде наступний, тут буде, скільки лишилось на місяць." %}</div>
     {% endif %}
+    {% if kpis.has_income %}
     <details class="kpi-why">
       <summary>{% translate "Як пораховано" %}</summary>
       <dl>
@@ -43,6 +46,7 @@
       <span title="{% translate 'Картки й готівка' %}">{% translate "Живі гроші" %} <b class="num">{{ kpis.live|money:currency }}</b></span>
       <span title="{% translate 'Усі рахунки, заощадження й інвестиції' %}">{% translate "Капітал" %} <b class="num">{{ kpis.capital|money:currency }}</b></span>
     </div>
+    {% endif %}
   </section>
   <section class="panel kpi">
     <div class="kpi-top">
@@ -300,7 +304,7 @@
             <div class="goal-body">
               <div class="goal-name"><c-cat-icon :category="item.goal" />{{ item.goal.name }}</div>
               <div class="goal-meta num">{% blocktranslate with saved=item.saved|money:item.goal.currency target=item.goal.target_amount|money:item.goal.currency left=item.left|money:item.goal.currency %}{{ saved }} з {{ target }} · лишилось {{ left }}{% endblocktranslate %}</div>
-              {% if item.monthly %}<div class="goal-plan">{% blocktranslate with amount=item.monthly|money:item.goal.currency date=item.goal.deadline|date:"E Y" %}Відкладайте {{ amount }} щомісяця, щоб встигнути до {{ date }}{% endblocktranslate %}</div>{% endif %}
+              {% if item.overdue %}<div class="goal-plan">{% blocktranslate with date=item.goal.deadline|date:"j E Y" %}Термін минув {{ date }}{% endblocktranslate %}</div>{% elif item.monthly %}<div class="goal-plan">{% blocktranslate with amount=item.monthly|money:item.goal.currency date=item.goal.deadline|date:"E Y" %}Відкладайте {{ amount }} щомісяця, щоб встигнути до {{ date }}{% endblocktranslate %}</div>{% endif %}
             </div>
           </div>
         {% empty %}
