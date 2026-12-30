@@ -23,7 +23,7 @@
     </div>
     <div class="tx-meta">
       {% if tx.is_transfer %}
-        {{ tx.account.name }} → {{ tx.to_account.name }}
+        {{ tx.account.name }} → {{ tx.to_account.name }} · {% if tx.member %}{{ tx.member.user.name }}{% else %}{% translate "Спільне" %}{% endif %}
       {% else %}
         <span class="tx-meta-category">{{ tx.category.name }} · </span>{{ tx.account.name }} · {% if tx.member %}{{ tx.member.user.name }}{% else %}{% translate "Спільне" %}{% endif %}
       {% endif %}

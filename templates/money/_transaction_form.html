@@ -130,8 +130,8 @@
       {% include "money/_month_choice.html" with month=form.month_choice %}
     </div>
 
-    <fieldset class="field-cf" data-show="expense income">
-      <legend class="f-label"><span class="only-expense">{% translate "Хто платив" %}</span><span class="only-income">{% translate "Хто отримав" %}</span></legend>
+    <fieldset class="field-cf">
+      <legend class="f-label"><span class="only-expense">{% translate "Хто платив" %}</span><span class="only-income">{% translate "Хто отримав" %}</span><span data-show="transfer">{% translate "Чиї це гроші" %}</span></legend>
       <div class="pill-row">
         {% for option in form.member_options %}
           <label class="pill-cf person">
@@ -144,6 +144,7 @@
           <span class="avatar-cf mini color-shared">С</span>{% translate "Спільне" %}
         </label>
       </div>
+      <p class="field-help" data-show="transfer">{% translate "Відкладене віднімається з «Лишилось на місяць» саме цієї людини, навіть якщо гроші пройшли через чужу картку." %}</p>
     </fieldset>
 
     <div class="field-cf">

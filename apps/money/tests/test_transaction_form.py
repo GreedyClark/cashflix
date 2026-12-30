@@ -6,6 +6,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.dashboard import Overview
 from apps.households.services import create_household, remove_member
 from apps.money.models import ExchangeRate, Transaction
 
@@ -342,3 +343,24 @@ def test_undo_does_not_double_operation_the_bank_sent_again(yura_client, home, m
 
     assert response.status_code == 200
     assert home.transactions.get() == again
+
+
+def test_transfer_through_another_card_counts_for_the_owner_of_money(yura_client, home, mono, yura, olya):
+    pillow = home.accounts.create(name="Подушка", kind="savings")
+    transfer = home.transactions.create(
+        type="transfer", account=mono, to_account=pillow, amount=Decimal("500"), to_amount=Decimal("500"),
+        title="Відкладено", date=timezone.localdate(), member=olya,
+    )
+    assert (Overview(home, member=olya).saved, Overview(home, member=yura).saved) == (Decimal("500"), 0)
+
+    page = yura_client.get(reverse("money:transaction_edit", args=[transfer.pk])).content.decode()
+    assert "Чиї це гроші" in page
+    yura_client.post(
+        reverse("money:transaction_edit", args=[transfer.pk]),
+        payload(type="transfer", title="Відкладено", amount="500", account=mono.pk, to_account=pillow.pk, member=yura.pk, when="today"),
+    )
+
+    transfer.refresh_from_db()
+    assert transfer.member == yura
+    assert (Overview(home, member=olya).saved, Overview(home, member=yura).saved) == (0, Decimal("500"))
+    assert Overview(home).saved == Decimal("500")
